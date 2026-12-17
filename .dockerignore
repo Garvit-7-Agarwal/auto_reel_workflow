@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+ai-media-brand/data
+ai-media-brand/output
+*.mp4
+.DS_Store

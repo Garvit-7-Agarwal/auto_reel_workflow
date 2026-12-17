@@ -1,0 +1,65 @@
+name: 24/7 Autonomous AI Media Brand Cycle
+
+on:
+  schedule:
+    # Runs 5 times daily aligned with IST publishing windows (08:30, 12:00, 16:00, 19:00, 21:00 IST)
+    - cron: "0 3,6,10,13,15 * * *"
+  workflow_dispatch:
+    inputs:
+      live_publish:
+        description: "Set true only after Phase 10 approval to publish live Reels"
+        required: false
+        default: "false"
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg & Chromium libs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libgbm1 libasound2
+
+      - name: Install Remotion & headless browser
+        working-directory: remotion-studio
+        run: |
+          npm ci --omit=dev
+          npx remotion browser ensure
+
+      - name: Install ai-media-brand
+        working-directory: ai-media-brand
+        run: uv sync
+
+      - name: Run autonomous cycle
+        working-directory: ai-media-brand
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_PUBLIC_BASE_URL: ${{ secrets.S3_PUBLIC_BASE_URL }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          AUTO_PUBLISH_ENABLED: ${{ secrets.AUTO_PUBLISH_ENABLED }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event.inputs.live_publish }}" = "true" ]; then
+            uv run ai-brand run-cycle --live --max-renders 2
+          else
+            uv run ai-brand run-cycle --max-renders 2
+          fi

@@ -1,0 +1,15 @@
+# Never commit secrets or local databases
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+.pytest_cache/
+.venv/
+dist/
+build/
+output/
+tmp/
+.DS_Store

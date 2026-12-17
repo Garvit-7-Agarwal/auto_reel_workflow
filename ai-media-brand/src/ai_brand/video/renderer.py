@@ -1,0 +1,53 @@
+"""Executes Remotion rendering using staged job assets and RenderManifest JSON."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+def render_with_remotion(
+    remotion_dir: Path,
+    topic_key: str,
+    manifest: dict[str, Any],
+    staged_files: dict[str, Path],
+    out_mp4: Path,
+    cleanup_public_job: bool = True,
+) -> Path:
+    """Stage job assets inside remotion-studio/public/jobs/<topic_key>, render MP4, and clean up."""
+    public_job_dir = remotion_dir / "public" / "jobs" / topic_key
+    public_job_dir.mkdir(parents=True, exist_ok=True)
+    props_path = public_job_dir / "manifest.json"
+
+    try:
+        for rel_name, src_path in staged_files.items():
+            dest = public_job_dir / rel_name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_path, dest)
+
+        props_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+
+        subprocess.run(
+            [
+                "npx",
+                "remotion",
+                "render",
+                "DynamicBrandReel",
+                str(out_mp4.resolve()),
+                f"--props={props_path.resolve()}",
+                "--codec=h264",
+                "--crf=18",
+                "--pixel-format=yuv420p",
+                "--quiet",
+            ],
+            cwd=str(remotion_dir),
+            check=True,
+        )
+        return out_mp4
+    finally:
+        if cleanup_public_job and public_job_dir.exists():
+            shutil.rmtree(public_job_dir, ignore_errors=True)

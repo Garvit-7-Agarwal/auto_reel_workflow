@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Media Brand — Control Dashboard</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #11151c;
+      --muted: #646b78;
+      --border: #e5e7eb;
+      --accent: #0055ff;
+      --green: #059669;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; }
+    .brand span { color: var(--accent); }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #eef2ff;
+      color: var(--accent);
+    }
+    .pill.ok { background: #ecfdf5; color: var(--green); }
+    .pill.warn { background: #fffbeb; color: var(--amber); }
+    .pill.bad { background: #fef2f2; color: var(--red); }
+    nav {
+      display: flex;
+      gap: 8px;
+      padding: 14px 28px 0;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+    main { padding: 20px 28px 60px; max-width: 1280px; margin: 0 auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 16px rgba(17, 21, 28, 0.03);
+      margin-bottom: 16px;
+    }
+    .stat-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .stat-value { font-size: 30px; font-weight: 800; margin-top: 6px; letter-spacing: -0.03em; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    button.btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.btn.secondary { background: #eef1f5; color: var(--text); }
+    button.btn.green { background: var(--green); }
+    button.btn.red { background: var(--red); }
+    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font: inherit;
+      margin-top: 4px;
+      margin-bottom: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .hidden { display: none; }
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    video.reel-player { width: 100%; max-height: 460px; border-radius: 12px; background: #000; }
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--text); color: #fff;
+      padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600;
+      display: none; z-index: 50; box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">AI Media Brand<span>.</span> <span id="status-badge" class="pill ok">ACTIVE</span></div>
+    <div class="row">
+      <span id="cost-badge" class="pill ok">$0/mo Stack</span>
+      <button id="toggle-pause-btn" class="btn secondary" onclick="togglePause()">Pause Automation</button>
+      <button class="btn" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab-btn active" onclick="showTab('overview', this)">Overview & Controls</button>
+    <button class="tab-btn" onclick="showTab('topics', this)">Topics Queue</button>
+    <button class="tab-btn" onclick="showTab('scripts', this)">Scripts & Editor</button>
+    <button class="tab-btn" onclick="showTab('videos', this)">Reels & Approvals</button>
+    <button class="tab-btn" onclick="showTab('publishing', this)">Schedule & Publishing</button>
+    <button class="tab-btn" onclick="showTab('analytics', this)">Analytics</button>
+    <button class="tab-btn" onclick="showTab('logs', this)">Logs</button>
+  </nav>
+
+  <main>
+    <section id="tab-overview">
+      <div class="grid" id="overview-stats"></div>
+      <div class="card">
+        <h3 style="margin-top:0">Automation Controls & Quick Actions</h3>
+        <div class="row" style="margin-bottom:16px">
+          <div>
+            <label class="stat-label">Daily Video Target</label>
+            <input id="ctrl-target" type="number" min="1" max="20" style="width:110px; margin-bottom:0" />
+          </div>
+          <div>
+            <label class="stat-label">IST Slots (comma-separated)</label>
+            <input id="ctrl-slots" type="text" style="width:290px; margin-bottom:0" />
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; margin-top:16px; font-weight:600; font-size:14px;">
+            <input id="ctrl-autopub" type="checkbox" style="width:auto; margin:0" />
+            Enable Auto-Publishing (requires Meta API)
+          </label>
+          <button class="btn" style="margin-top:16px" onclick="saveControls()">Save Settings</button>
+        </div>
+        <div class="row">
+          <button class="btn secondary" onclick="runAction('/api/actions/discover', 'Discovering AI topics...')">1. Discover Topics</button>
+          <button class="btn secondary" onclick="runAction('/api/actions/generate-scripts?limit=1', 'Generating 1 script...')">2. Generate Next Script</button>
+          <button class="btn secondary" onclick="runAction('/api/actions/schedule', 'Scheduling approved Reels in IST...')">3. Schedule Approved Reels</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-topics" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Discovered & Selected Topics</h3>
+        <table>
+          <thead><tr><th>Score</th><th>Status</th><th>Title & Notes</th><th>Source</th></tr></thead>
+          <tbody id="topics-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-scripts" class="hidden">
+      <div id="scripts-list"></div>
+    </section>
+
+    <section id="tab-videos" class="hidden">
+      <div class="video-grid" id="videos-grid"></div>
+    </section>
+
+    <section id="tab-publishing" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Publishing Schedule & Status (IST)</h3>
+        <table>
+          <thead><tr><th>Topic</th><th>Status</th><th>Scheduled IST</th><th>Details</th><th>Action</th></tr></thead>
+          <tbody id="pubs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-analytics" class="hidden">
+      <div class="card" id="analytics-card"></div>
+    </section>
+
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">System Activity & Error Logs</h3>
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>Level</th><th>Component</th><th>Message</th></tr></thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    let currentControls = { paused: false };
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3500);
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + name).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Request failed");
+      return data;
+    }
+
+    async function refreshAll() {
+      try {
+        const [ov, topics, scripts, videos, pubs, analytics, logs] = await Promise.all([
+          api("/api/overview"),
+          api("/api/topics?limit=30"),
+          api("/api/scripts"),
+          api("/api/videos"),
+          api("/api/publications"),
+          api("/api/analytics"),
+          api("/api/logs"),
+        ]);
+        renderOverview(ov);
+        renderTopics(topics);
+        renderScripts(scripts);
+        renderVideos(videos);
+        renderPubs(pubs);
+        renderAnalytics(analytics);
+        renderLogs(logs);
+      } catch (e) {
+        toast("Error: " + e.message);
+      }
+    }
+
+    function renderOverview(ov) {
+      currentControls = ov.controls;
+      const badge = document.getElementById("status-badge");
+      badge.textContent = currentControls.paused ? "PAUSED" : "ACTIVE";
+      badge.className = "pill " + (currentControls.paused ? "warn" : "ok");
+      document.getElementById("toggle-pause-btn").textContent =
+        currentControls.paused ? "Resume Automation" : "Pause Automation";
+      document.getElementById("ctrl-target").value = currentControls.daily_video_target;
+      document.getElementById("ctrl-slots").value = currentControls.ist_publish_slots.join(", ");
+      document.getElementById("ctrl-autopub").checked = currentControls.auto_publish_enabled;
+
+      const c = ov.topic_counts || {};
+      const stats = [
+        ["Selected Topics", c.selected || 0],
+        ["Queued Topics", c.queued || 0],
+        ["Scripts Ready", ov.scripts_count],
+        ["Waiting Approval", ov.waiting_approval_count],
+        ["Published Today (IST)", `${ov.published_today_ist} / ${currentControls.daily_video_target}`],
+        ["Estimated Monthly Cost", `$${ov.cost_summary.estimated_monthly_usd.toFixed(2)}`],
+      ];
+      document.getElementById("overview-stats").innerHTML = stats.map(
+        ([k, v]) => `<div class="card"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`
+      ).join("");
+    }
+
+    function renderTopics(topics) {
+      document.getElementById("topics-tbody").innerHTML = topics.map(t => `
+        <tr>
+          <td><strong>${t.total_score.toFixed(1)}</strong></td>
+          <td><span class="pill ${t.status === 'selected' ? 'ok' : t.status === 'rejected' ? 'bad' : ''}">${t.status}</span></td>
+          <td>
+            <strong>${escapeHtml(t.title)}</strong><br/>
+            <small style="color:var(--muted)">${escapeHtml(t.verification.india_relevance_note || "")}</small>
+          </td>
+          <td><a href="${t.canonical_url}" target="_blank">${escapeHtml(t.source_name)}</a></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderScripts(scripts) {
+      const root = document.getElementById("scripts-list");
+      if (!scripts.length) {
+        root.innerHTML = `<div class="card">No scripts generated yet. Click "2. Generate Next Script" on Overview.</div>`;
+        return;
+      }
+      root.innerHTML = scripts.map(s => {
+        const p = s.payload;
+        return `
+          <div class="card">
+            <div class="row" style="justify-content:space-between">
+              <h3 style="margin:0">${escapeHtml(p.video_title)}</h3>
+              <div>
+                <span class="pill ${s.validation.passed ? 'ok' : 'bad'}">Claim Check: ${s.validation.passed ? 'PASSED' : 'FAILED'}</span>
+                <span class="pill">${p.visual_style_direction}</span>
+              </div>
+            </div>
+            <label class="stat-label">Title</label>
+            <input id="title-${s.topic_key}" value="${escapeAttr(p.video_title)}" />
+            <label class="stat-label">Hook</label>
+            <input id="hook-${s.topic_key}" value="${escapeAttr(p.main_hook)}" />
+            <label class="stat-label">Narration (${s.validation.word_count} words | ${p.voice_name})</label>
+            <textarea id="narr-${s.topic_key}" rows="4">${escapeHtml(p.narration)}</textarea>
+            <label class="stat-label">Instagram Caption</label>
+            <textarea id="cap-${s.topic_key}" rows="2">${escapeHtml(p.instagram_caption)}</textarea>
+            <label class="stat-label">Hashtags (space separated)</label>
+            <input id="tags-${s.topic_key}" value="${escapeAttr(p.hashtags.join(' '))}" />
+            <div class="row">
+              <button class="btn secondary" onclick="saveScript('${s.topic_key}')">Save Script Edits</button>
+              <button class="btn" onclick="runAction('/api/actions/produce-video/${s.topic_key}', 'Rendering MP4 & running QA (may take ~2 min)...')">Render / Regenerate Reel</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderVideos(videos) {
+      const root = document.getElementById("videos-grid");
+      if (!videos.length) {
+        root.innerHTML = `<div class="card">No Reels rendered yet.</div>`;
+        return;
+      }
+      root.innerHTML = videos.map(v => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px">
+            <strong>${escapeHtml(v.title)}</strong>
+            <span class="pill ${v.status === 'approved' || v.status === 'published' ? 'ok' : v.status === 'qa_failed' || v.status === 'rejected' ? 'bad' : 'warn'}">${v.status}</span>
+          </div>
+          ${v.file_exists ? `<video class="reel-player" controls src="/api/videos/${v.topic_key}/file"></video>` : `<p>MP4 missing on disk</p>`}
+          <p style="font-size:13px; color:var(--muted)">
+            ${v.qa.width}x${v.qa.height} @ ${v.qa.fps}fps | ${v.qa.duration_sec}s | ${v.qa.file_size_mb} MB | ${v.qa.integrated_lufs} LUFS<br/>
+            QA: ${escapeHtml(v.qa.vision_notes || "")}
+          </p>
+          <div class="row">
+            <button class="btn green" onclick="videoAction('${v.topic_key}', 'approve')">Approve</button>
+            <button class="btn red" onclick="videoAction('${v.topic_key}', 'reject')">Reject</button>
+            <button class="btn secondary" onclick="runAction('/api/actions/dry-run/${v.topic_key}', 'Running Meta API dry-run...')">Dry-Run Publish</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderPubs(pubs) {
+      document.getElementById("pubs-tbody").innerHTML = pubs.map(p => `
+        <tr>
+          <td><code>${p.topic_key}</code></td>
+          <td><span class="pill ${p.status === 'published' ? 'ok' : p.status === 'failed' ? 'bad' : ''}">${p.status}</span></td>
+          <td>${p.scheduled_for_ist || '-'}</td>
+          <td>${escapeHtml(p.permalink || p.public_video_url || p.error_message || '')}</td>
+          <td><button class="btn secondary" onclick="runAction('/api/actions/dry-run/${p.topic_key}', 'Testing dry-run...')">Dry-Run</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAnalytics(a) {
+      const card = document.getElementById("analytics-card");
+      if (!a.has_data) {
+        card.innerHTML = `<h3 style="margin-top:0">Performance Analytics</h3><p>${escapeHtml(a.summary)}</p>`;
+        return;
+      }
+      card.innerHTML = `
+        <h3 style="margin-top:0">Performance Analytics</h3>
+        <p>${escapeHtml(a.summary)}</p>
+        <pre style="background:#f3f4f6;padding:12px;border-radius:10px;overflow:auto">${escapeHtml(JSON.stringify(a, null, 2))}</pre>
+      `;
+    }
+
+    function renderLogs(logs) {
+      document.getElementById("logs-tbody").innerHTML = logs.map(l => `
+        <tr>
+          <td><small>${l.created_at}</small></td>
+          <td><span class="pill ${l.level === 'ERROR' ? 'bad' : l.level === 'WARNING' ? 'warn' : ''}">${l.level}</span></td>
+          <td>${escapeHtml(l.component)}</td>
+          <td>${escapeHtml(l.message)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function togglePause() {
+      await api("/api/controls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paused: !currentControls.paused }),
+      });
+      toast(currentControls.paused ? "Automation resumed" : "Automation paused");
+      refreshAll();
+    }
+
+    async function saveControls() {
+      const target = parseInt(document.getElementById("ctrl-target").value, 10) || 5;
+      const slots = document.getElementById("ctrl-slots").value.split(",").map(s => s.trim()).filter(Boolean);
+      const autoPub = document.getElementById("ctrl-autopub").checked;
+      await api("/api/controls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ daily_video_target: target, ist_publish_slots: slots, auto_publish_enabled: autoPub }),
+      });
+      toast("Settings saved");
+      refreshAll();
+    }
+
+    async function saveScript(key) {
+      const payload = {
+        video_title: document.getElementById("title-" + key).value,
+        main_hook: document.getElementById("hook-" + key).value,
+        narration: document.getElementById("narr-" + key).value,
+        instagram_caption: document.getElementById("cap-" + key).value,
+        hashtags: document.getElementById("tags-" + key).value.split(/\s+/).filter(Boolean),
+      };
+      await api("/api/scripts/" + key, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      toast("Script saved & validated");
+      refreshAll();
+    }
+
+    async function videoAction(key, action) {
+      await api(`/api/videos/${key}/${action}`, { method: "POST" });
+      toast(`Video ${action}d`);
+      refreshAll();
+    }
+
+    async function runAction(url, label) {
+      toast(label);
+      try {
+        await api(url, { method: "POST" });
+        toast("Done!");
+        refreshAll();
+      } catch (e) {
+        toast("Error: " + e.message);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+
+    refreshAll();
+  </script>
+</body>
+</html>

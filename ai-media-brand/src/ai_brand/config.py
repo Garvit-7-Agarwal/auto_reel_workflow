@@ -1,0 +1,76 @@
+"""Central configuration for the AI media brand system."""
+
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings loaded from environment variables or .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    project_root: Path = Path(__file__).resolve().parents[2]
+    database_url: str = "sqlite:///data/ai_brand.db"
+    gemini_api_key: str = ""
+    gemini_script_model: str = "gemini-3.5-flash-lite"
+    gemini_verifier_model: str = "gemini-3.1-flash-lite"
+    github_token: str = ""
+
+    daily_video_target: int = 5
+    timezone: str = "Asia/Kolkata"
+    max_topic_age_days: int = 14
+    min_quality_score: float = 52.0
+    http_timeout_seconds: float = 12.0
+
+    tts_engine: str = "edge-tts"
+    tts_default_voice: str = "en-US-AndrewMultilingualNeural"
+    auto_publish_enabled: bool = False
+    meta_access_token: str = ""
+    meta_ig_user_id: str = ""
+    meta_graph_api_version: str = "v22.0"
+    ist_publish_slots: tuple[str, ...] = ("09:00", "12:30", "16:30", "19:30", "21:30")
+    dashboard_password: str = ""
+
+    # Cloud Object Storage (Cloudflare R2 / Supabase Storage S3 / GCS S3-interop)
+    s3_endpoint_url: str = ""
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_region: str = "auto"
+    s3_public_base_url: str = ""
+
+    # Optional Discord/Slack/Telegram webhook for worker alerts
+    notify_webhook_url: str = ""
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith(("postgresql://", "postgres://"))
+
+    @property
+    def storage_configured(self) -> bool:
+        return bool(
+            self.s3_bucket.strip()
+            and self.s3_access_key_id.strip()
+            and self.s3_secret_access_key.strip()
+        )
+
+    @property
+    def sqlite_path(self) -> Path:
+        """Resolve local SQLite file path from database_url."""
+        raw = self.database_url
+        if raw.startswith("sqlite:///"):
+            rel = raw[len("sqlite:///") :]
+            path = Path(rel)
+            if not path.is_absolute():
+                path = self.project_root / path
+            return path
+        return self.project_root / "data" / "ai_brand.db"
+
+
+def get_settings() -> Settings:
+    """Return a fresh Settings instance."""
+    return Settings()

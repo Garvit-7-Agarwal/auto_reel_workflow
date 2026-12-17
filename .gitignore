@@ -1,0 +1,27 @@
+# Secrets, local databases, and runtime artifacts
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+
+# Python & Node environments
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+build/
+out/
+
+# Local media assets & rendered outputs (do not commit large binaries)
+Styles folder used in the video/
+output/
+remotion-studio/public/jobs/
+*.mp4
+*.mov
+*.wav
+*.mp3
+.DS_Store
