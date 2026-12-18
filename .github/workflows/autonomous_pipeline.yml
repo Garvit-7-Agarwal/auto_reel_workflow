@@ -29,7 +29,8 @@ jobs:
       - name: Install FFmpeg & Chromium libs
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg libnss3 libgbm1 libasound2
+          sudo apt-get install -y ffmpeg libnss3 libgbm1
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
 
       - name: Install Remotion & headless browser
         working-directory: remotion-studio
@@ -37,9 +38,11 @@ jobs:
           npm ci --omit=dev
           npx remotion browser ensure
 
-      - name: Install ai-media-brand
+      - name: Install ai-media-brand & Playwright Chromium
         working-directory: ai-media-brand
-        run: uv sync
+        run: |
+          uv sync
+          uv run playwright install --with-deps chromium
 
       - name: Cache synced Styles assets (prevents repeated cloud egress)
         uses: actions/cache@v4
