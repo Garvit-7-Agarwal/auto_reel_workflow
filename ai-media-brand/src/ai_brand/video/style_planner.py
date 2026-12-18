@@ -167,13 +167,13 @@ def _extract_diagram_nodes(text: str, fallback_title: str) -> list[str]:
         re.IGNORECASE,
     )
     cleaned = _EDITOR_DIRECTIVE_RE.sub("", text)
-    parts = [p.strip() for p in re.split(r"[.,;→\-–]+|\band\b|\bthen\b|\bor\b", cleaned) if p.strip()]
+    parts = [p.strip() for p in re.split(r"(?<!\d)\.(?!\d)|[,;→\-–]+|\band\b|\bthen\b|\bor\b", cleaned) if p.strip()]
     stop_tail = {"a", "an", "the", "of", "to", "in", "on", "for", "with", "at", "by", "your", "it", "tell", "do", "see", "can", "is", "are", "or"}
-    acronyms = {"ai": "AI", "api": "API", "ui": "UI", "llm": "LLM", "chatgpt": "ChatGPT", "macos": "macOS", "sdk": "SDK", "cli": "CLI"}
+    acronyms = {"ai": "AI", "api": "API", "ui": "UI", "llm": "LLM", "chatgpt": "ChatGPT", "macos": "macOS", "sdk": "SDK", "cli": "CLI", "auc": "AUC"}
     nodes: list[str] = []
     for p in parts:
         p_clean = filler_opener.sub("", p).strip()
-        words = [w for w in re.findall(r"[A-Za-z0-9.+/-]+", p_clean) if w.lower() not in {"a", "an", "the"}]
+        words = [w for w in re.findall(r"[A-Za-z0-9.+/%-]+", p_clean) if w.lower() not in {"a", "an", "the"}]
         if not words:
             continue
         words = words[:3]
@@ -181,15 +181,23 @@ def _extract_diagram_nodes(text: str, fallback_title: str) -> list[str]:
             words.pop()
         if len(words) == 1 and words[0].lower() in {"skydive", "it", "this"}:
             continue
-        formatted = [acronyms.get(w.lower(), w.title()) for w in words]
+        formatted = [
+            w if re.match(r"^\d", w) else acronyms.get(w.lower(), w.title())
+            for w in words
+        ]
         label = " ".join(formatted)
         if label and label not in nodes and len(words) >= 2:
             nodes.append(label)
         if len(nodes) == 3:
             break
+    fallback_words = [w for w in re.findall(r"[A-Za-z0-9.+-]+", fallback_title) if w.lower() not in {"a", "an", "the", "for", "and", "in", "to"}]
+    fallback_short = " ".join(fallback_words[:3]).strip()
+    defaults = ["Data Input", fallback_short or "AI Engine", "Verified Result"]
     while len(nodes) < 3:
-        defaults = ["Input Prompt", "AI Engine", "Live Output"]
-        nodes.append(defaults[len(nodes)])
+        candidate = defaults[len(nodes)]
+        if candidate in nodes:
+            candidate = ("Input Data", "Model Step", "Key Outcome")[len(nodes)]
+        nodes.append(candidate)
     return nodes[:3]
 
 
@@ -395,7 +403,7 @@ def build_render_manifest(
         else script.payload.storyboard
     )
     raw_sum = sum(max(s.duration_sec, 1.0) for s in storyboard) or 1.0
-    transition_frames = 14
+    transition_frames = 10
     num_scenes = len(storyboard)
     overlap_total = max(0, (num_scenes - 1) * transition_frames)
     target_sum_frames = total_frames + overlap_total
@@ -438,7 +446,7 @@ def build_render_manifest(
     # Subtle opening sub-hit / attention pop in first 3 seconds
     _add_sfx_safe(sfx_events, 4, sfx_rel_map, ("impact_sub", "pop"), volume=0.22)
 
-    transition_cycle = ("slide", "wipe", "fade")
+    transition_cycle = ("fade", "slide", "fade")
 
     for idx, sc in enumerate(storyboard):
         dur_f = scene_durations[idx]

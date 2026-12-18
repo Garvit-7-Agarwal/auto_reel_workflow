@@ -187,6 +187,12 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     r_live_blocked = client.post(f"/api/actions/publish-live/{key}")
     assert r_live_blocked.status_code == 409
 
+    assert client.post(f"/api/actions/produce-video/{key}").status_code == 409
+    assert client.post("/api/controls", json={"paused": False}).status_code == 200
+    r_render_guard = client.post(f"/api/actions/produce-video/{key}")
+    assert r_render_guard.status_code == 400
+    assert "web-only" in r_render_guard.json()["detail"].lower()
+
     r_logs = client.get("/api/logs")
     assert r_logs.status_code == 200
     assert len(r_logs.json()) >= 2

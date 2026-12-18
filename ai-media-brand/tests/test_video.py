@@ -324,6 +324,10 @@ def test_new_themes_tactile_assets_and_interactive_manifest() -> None:
     frames = [e["frame"] for e in manifest["sfxEvents"]]
     assert all(b - a >= 16 for a, b in zip(frames, frames[1:]))
 
+    from ai_brand.video.style_planner import _extract_diagram_nodes
+    nodes_dec = _extract_diagram_nodes("10.8% AUC Gain in recent tests", "RAD-TFM Paper")
+    assert "10.8% AUC Gain" in nodes_dec
+
 
 def test_retention_qa_gating_contact_sheet_and_single_repair(tmp_path: Path) -> None:
     import subprocess

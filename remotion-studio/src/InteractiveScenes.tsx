@@ -27,6 +27,14 @@ import {
   type ThemePreset,
 } from "./motionPresets";
 
+const clipWords = (text: string, maxLen: number) => {
+  const clean = text.trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return lastSpace > 8 ? sliced.slice(0, lastSpace) : sliced;
+};
+
 const cardShadow = (theme: ThemePreset) =>
   theme.mode === "dark"
     ? "0 28px 64px rgba(0, 0, 0, 0.45)"
@@ -193,7 +201,7 @@ export const SceneRenderer: React.FC<{
               }),
             }}
           >
-            {title.toUpperCase().slice(0, 38)}
+            {clipWords(title, 38).toUpperCase()}
           </div>
         </AbsoluteFill>
       </ThemeCanvas>

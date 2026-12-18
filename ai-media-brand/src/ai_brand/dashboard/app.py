@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -318,7 +319,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if ctrl.paused:
             raise HTTPException(status_code=409, detail="Automation is paused.")
         settings.daily_video_target = ctrl.daily_video_target
-        summary, _ = run_discovery_pipeline(settings=settings, db=db)
+        try:
+            summary, _ = run_discovery_pipeline(settings=settings, db=db)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Topic discovery failed: {exc}")
         db.add_log(
             "research",
             f"Discovery run {summary.run_id}: {summary.queued_count} queued, {summary.selected_count} selected.",
@@ -335,7 +339,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         ctrl = db.get_system_controls()
         if ctrl.paused:
             raise HTTPException(status_code=409, detail="Automation is paused.")
-        recs = run_script_generation_batch(settings=settings, db=db, limit=limit)
+        try:
+            recs = run_script_generation_batch(settings=settings, db=db, limit=limit)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Script generation failed: {exc}")
         db.add_log("scripts", f"Generated {len(recs)} script(s) from Dashboard.")
         return {"generated": len(recs)}
 
@@ -349,11 +356,20 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         ctrl = db.get_system_controls()
         if ctrl.paused:
             raise HTTPException(status_code=409, detail="Automation is paused.")
+        remotion_dir = settings.project_root.parent / "remotion-studio"
+        if not remotion_dir.exists() or shutil.which("npx") is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Cloud Dashboard is web-only (no Remotion/FFmpeg). Run GitHub Actions '24/7 Autonomous AI Media Brand Cycle' to render new MP4s.",
+            )
         topic = db.get_topic(topic_key)
         script = db.get_script(topic_key)
         if topic is None or script is None:
             raise HTTPException(status_code=404, detail="Topic or script not found.")
-        rec = produce_video_for_topic(settings=settings, db=db, topic=topic, script=script)
+        try:
+            rec = produce_video_for_topic(settings=settings, db=db, topic=topic, script=script)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Render failed: {exc}")
         db.add_log("video", f"Rendered Reel {topic_key} ({rec.status.value}).")
         return rec.model_dump(mode="json")
 

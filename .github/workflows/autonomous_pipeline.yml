@@ -2,8 +2,12 @@ name: 24/7 Autonomous AI Media Brand Cycle
 
 on:
   schedule:
-    # Runs 5 times daily aligned with IST publishing windows (08:30, 12:00, 16:00, 19:00, 21:00 IST)
-    - cron: "0 3,6,10,13,15 * * *"
+    # Runs 5 times daily aligned right after IST publishing slots (09:05, 12:35, 16:35, 19:35, 21:35 IST)
+    - cron: "35 3 * * *"
+    - cron: "5 7 * * *"
+    - cron: "5 11 * * *"
+    - cron: "5 14 * * *"
+    - cron: "5 16 * * *"
   workflow_dispatch:
     inputs:
       live_publish:
