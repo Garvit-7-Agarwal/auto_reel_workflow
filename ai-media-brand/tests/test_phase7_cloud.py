@@ -46,6 +46,7 @@ def test_cloud_storage_sync_preserves_structure(tmp_path: Path) -> None:
     (styles / "sound_effects" / "pop.wav").write_bytes(b"audio")
 
     settings = Settings(
+        _env_file=None,
         project_root=tmp_path,
         s3_bucket="my-bucket",
         s3_access_key_id="key",

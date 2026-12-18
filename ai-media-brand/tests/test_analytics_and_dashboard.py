@@ -36,9 +36,11 @@ def _seed_local_db(tmp_path: Path) -> tuple[Settings, Database, str]:
     mp4_path.write_bytes(b"fake-mp4-content")
 
     settings = Settings(
+        _env_file=None,
         project_root=tmp_path,
         database_url=f"sqlite:///{db_path}",
         auto_publish_enabled=False,
+        s3_public_base_url="",
     )
     db = Database(db_path)
 
