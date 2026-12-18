@@ -18,23 +18,28 @@ class _FakePaginator:
         self._keys = keys
 
     def paginate(self, Bucket: str, Prefix: str):
-        return [{"Contents": [{"Key": k} for k in self._keys if k.startswith(Prefix)]}]
+        return [{"Contents": [{"Key": k, "Size": 5} for k in self._keys if k.startswith(Prefix)]}]
 
 
 class _FakeS3:
     def __init__(self) -> None:
         self.uploaded: list[tuple[str, str, str]] = []
         self.downloaded: list[tuple[str, str, str]] = []
+        self.deleted: list[tuple[str, str]] = []
 
     def upload_file(self, filename: str, bucket: str, key: str, ExtraArgs=None) -> None:
         self.uploaded.append((filename, bucket, key))
 
     def get_paginator(self, name: str) -> _FakePaginator:
-        return _FakePaginator([k for _, _, k in self.uploaded])
+        deleted_keys = {k for _, k in self.deleted}
+        return _FakePaginator([k for _, _, k in self.uploaded if k not in deleted_keys])
 
     def download_file(self, bucket: str, key: str, filename: str) -> None:
         Path(filename).write_bytes(b"asset-bytes")
         self.downloaded.append((bucket, key, filename))
+
+    def delete_object(self, Bucket: str, Key: str) -> None:
+        self.deleted.append((Bucket, Key))
 
 
 def test_cloud_storage_sync_preserves_structure(tmp_path: Path) -> None:
@@ -72,6 +77,8 @@ def test_cloud_storage_sync_preserves_structure(tmp_path: Path) -> None:
     mp4.write_bytes(b"mp4")
     url = client.upload_reel_mp4(mp4, "topic123")
     assert url == "https://cdn.example.com/reels/topic123.mp4"
+    assert client.delete_reel_mp4("topic123") is True
+    assert ("my-bucket", "reels/topic123.mp4") in fake_s3.deleted
 
 
 def test_notification_webhook_and_paused_cycle(tmp_path: Path) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -111,3 +112,45 @@ class CloudStorageClient:
         if self.public_base_url:
             return f"{self.public_base_url}/{key}"
         return f"s3://{self.bucket}/{key}"
+
+    def delete_reel_mp4(self, topic_key: str) -> bool:
+        """Delete a temporary Reel MP4 from cloud object storage."""
+        key = f"reels/{topic_key}.mp4"
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=key)
+            return True
+        except Exception:
+            return False
+
+    def cleanup_stale_reels(self, db: Any, retain_published_hours: int = 48) -> int:
+        """Remove failed/rejected or already-published (>48h) MP4s from S3 to save free-tier space."""
+        from ai_brand.models import PublicationStatus, VideoStatus
+
+        existing_keys = set(self._existing_key_sizes("reels").keys())
+        if not existing_keys:
+            return 0
+        now = datetime.now(timezone.utc)
+        pubs = {p.topic_key: p for p in db.list_publications(limit=100)}
+        deleted = 0
+        for video in db.list_videos(limit=100):
+            key = f"reels/{video.topic_key}.mp4"
+            if key not in existing_keys:
+                continue
+            should_delete = video.status in (VideoStatus.QA_FAILED, VideoStatus.REJECTED)
+            pub = pubs.get(video.topic_key)
+            if (
+                not should_delete
+                and pub is not None
+                and pub.status == PublicationStatus.PUBLISHED
+                and pub.published_at is not None
+            ):
+                pub_dt = (
+                    pub.published_at
+                    if pub.published_at.tzinfo
+                    else pub.published_at.replace(tzinfo=timezone.utc)
+                )
+                age_hours = (now - pub_dt).total_seconds() / 3600.0
+                should_delete = age_hours >= retain_published_hours
+            if should_delete and self.delete_reel_mp4(video.topic_key):
+                deleted += 1
+        return deleted

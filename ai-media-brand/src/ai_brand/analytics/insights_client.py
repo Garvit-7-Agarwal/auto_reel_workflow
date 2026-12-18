@@ -10,13 +10,14 @@ from ai_brand.models import MediaInsightRecord, PublicationStatus
 from ai_brand.publishing.meta_client import MetaAPIError, MetaGraphClient
 
 SUPPORTED_REEL_METRICS = (
-    "plays",
+    "views",
     "reach",
     "likes",
     "comments",
     "shares",
     "saved",
     "total_interactions",
+    "ig_reels_avg_watch_time",
 )
 
 
@@ -61,7 +62,7 @@ def fetch_media_insights(
         topic_key=topic_key,
         ig_media_id=ig_media_id,
         window_label=window_label,
-        plays=int(values_map.get("plays", 0)),
+        plays=int(values_map.get("views", values_map.get("plays", 0))),
         reach=int(values_map.get("reach", 0)),
         likes=int(values_map.get("likes", 0)),
         comments=int(values_map.get("comments", 0)),

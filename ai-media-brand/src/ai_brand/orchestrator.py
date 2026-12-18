@@ -157,7 +157,16 @@ def run_autonomous_cycle(
     except Exception as exc:
         report["errors"].append(f"Insights error: {exc}")
 
-    # 8. Notify user if webhook configured
+    # 8. Keep cloud storage under $0 free-tier caps by removing old published or failed MP4s
+    if settings.storage_configured:
+        try:
+            cleaned = CloudStorageClient(settings).cleanup_stale_reels(db)
+            if cleaned:
+                db.add_log("cloud", f"Cleaned up {cleaned} old/failed MP4(s) from cloud storage.")
+        except Exception as exc:
+            db.add_log("cloud", f"Cloud MP4 cleanup skipped: {exc}", level="WARNING")
+
+    # 9. Notify user if webhook configured
     if settings.notify_webhook_url.strip():
         level = "WARNING" if report["errors"] else "INFO"
         send_notification(
