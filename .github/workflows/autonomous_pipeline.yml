@@ -41,6 +41,12 @@ jobs:
         working-directory: ai-media-brand
         run: uv sync
 
+      - name: Cache synced Styles assets (prevents repeated cloud egress)
+        uses: actions/cache@v4
+        with:
+          path: Styles folder used in the video
+          key: styles-assets-v1
+
       - name: Run autonomous cycle
         working-directory: ai-media-brand
         env:
