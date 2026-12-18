@@ -192,6 +192,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def list_videos(
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
+        settings: Settings = Depends(_get_settings),
     ) -> list[dict]:
         out = []
         for v in db.list_videos(limit=50):
@@ -211,6 +212,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         topic_key: str,
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
+        settings: Settings = Depends(_get_settings),
     ) -> Response:
         rec = db.get_video(topic_key)
         if rec is None:

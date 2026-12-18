@@ -166,6 +166,10 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     assert r_edit.json()["payload"]["video_title"] == "Updated Title"
     assert "#AI" in r_edit.json()["payload"]["hashtags"]
 
+    r_vids = client.get("/api/videos")
+    assert r_vids.status_code == 200
+    assert len(r_vids.json()) == 1
+
     r_vid = client.get(f"/api/videos/{key}/file")
     assert r_vid.status_code == 200
     assert r_vid.content == b"fake-mp4-content"
