@@ -7,7 +7,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: AUTO_PUBLISH_ENABLED
-        value: "false"
+        value: "true"
       - key: DAILY_VIDEO_TARGET
         value: "5"
       - key: DATABASE_URL

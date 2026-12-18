@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -166,10 +168,15 @@ class _ConnProxy:
                 self._conn.execute(s)
 
 
+_INITIALIZED_SCHEMAS: set[str] = set()
+_SCHEMA_LOCK = threading.Lock()
+
+
 class Database:
     """Dual-backend persistent store (SQLite locally, PostgreSQL in cloud)."""
 
     def __init__(self, db_target: Path | str) -> None:
+        self._local = threading.local()
         if isinstance(db_target, str):
             db_target = db_target.strip()
         if isinstance(db_target, str) and db_target.startswith(("postgresql://", "postgres://")):
@@ -192,16 +199,46 @@ class Database:
             return cls(settings.database_url)
         return cls(settings.sqlite_path)
 
+    def _get_pg_conn(self) -> Any:
+        conn = getattr(self._local, "pg_conn", None)
+        last_used = getattr(self._local, "pg_last_used", 0.0)
+        if conn is not None:
+            if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+                conn = None
+            elif time.monotonic() - last_used > 45.0:
+                try:
+                    conn.execute("SELECT 1")
+                    conn.commit()
+                except Exception:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    conn = None
+        if conn is None:
+            conn = psycopg.connect(self.database_url, row_factory=dict_row)
+            self._local.pg_conn = conn
+        return conn
+
     @contextmanager
     def _conn(self) -> Iterator[_ConnProxy]:
         if self.is_postgres:
-            conn = psycopg.connect(self.database_url, row_factory=dict_row)
+            conn = self._get_pg_conn()
             proxy = _ConnProxy(conn, is_postgres=True)
             try:
                 yield proxy
                 conn.commit()
-            finally:
-                conn.close()
+                self._local.pg_last_used = time.monotonic()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    self._local.pg_conn = None
+                raise
         else:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
@@ -213,10 +250,17 @@ class Database:
                 conn.close()
 
     def _init_schema(self) -> None:
-        auto_id = "SERIAL PRIMARY KEY" if self.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
-        ddl = SCHEMA_SQL.replace("{AUTO_ID}", auto_id)
-        with self._conn() as conn:
-            conn.executescript(ddl)
+        if self.is_postgres and self.database_url in _INITIALIZED_SCHEMAS:
+            return
+        with _SCHEMA_LOCK:
+            if self.is_postgres and self.database_url in _INITIALIZED_SCHEMAS:
+                return
+            auto_id = "SERIAL PRIMARY KEY" if self.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+            ddl = SCHEMA_SQL.replace("{AUTO_ID}", auto_id)
+            with self._conn() as conn:
+                conn.executescript(ddl)
+            if self.is_postgres:
+                _INITIALIZED_SCHEMAS.add(self.database_url)
 
     def get_known_keys_and_titles(self) -> tuple[set[str], list[str]]:
         """Return existing topic keys and normalized titles for deduplication."""

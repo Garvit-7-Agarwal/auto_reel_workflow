@@ -177,6 +177,15 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     r_app = client.post(f"/api/videos/{key}/approve")
     assert r_app.status_code == 200
     assert r_app.json()["status"] == "approved"
+    assert r_app.json()["scheduled_for_ist"] is not None
+
+    r_pubs = client.get("/api/publications")
+    assert r_pubs.status_code == 200
+    assert len(r_pubs.json()) == 1
+    assert r_pubs.json()[0]["title"] == "Updated Title"
+
+    r_live_blocked = client.post(f"/api/actions/publish-live/{key}")
+    assert r_live_blocked.status_code == 409
 
     r_logs = client.get("/api/logs")
     assert r_logs.status_code == 200

@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
+from ai_brand.analytics.insights_client import collect_insights_for_published
 from ai_brand.analytics.optimizer import compute_strategy_summary
 from ai_brand.config import Settings, get_settings
 from ai_brand.db import Database
@@ -50,12 +51,18 @@ class ScriptEditRequest(BaseModel):
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
     """Create and configure the Dashboard FastAPI application."""
     app = FastAPI(title="AI Media Brand Control Dashboard", version="0.1.0")
+    db_cache: dict[str, Database] = {}
 
     def _get_settings() -> Settings:
         return custom_settings or get_settings()
 
     def _get_db(settings: Settings = Depends(_get_settings)) -> Database:
-        return Database.from_settings(settings)
+        key = settings.database_url if settings.is_postgres else str(settings.sqlite_path)
+        db = db_cache.get(key)
+        if db is None:
+            db = Database.from_settings(settings)
+            db_cache[key] = db
+        return db
 
     def _require_auth(
         credentials: HTTPBasicCredentials | None = Depends(security),
@@ -194,16 +201,22 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         db: Database = Depends(_get_db),
         settings: Settings = Depends(_get_settings),
     ) -> list[dict]:
+        topics_by_key = {t.topic_key: t for t in db.list_topics(limit=200)}
+        scripts_by_key = {s.topic_key: s for s in db.list_scripts(limit=200)}
+        pubs_by_key = {p.topic_key: p for p in db.list_publications(limit=200)}
+        has_remote = bool(settings.s3_public_base_url.strip())
         out = []
         for v in db.list_videos(limit=50):
-            topic = db.get_topic(v.topic_key)
-            script = db.get_script(v.topic_key)
+            topic = topics_by_key.get(v.topic_key)
+            script = scripts_by_key.get(v.topic_key)
+            pub = pubs_by_key.get(v.topic_key)
             qa = VideoQAReport.model_validate_json(v.qa_json)
             row = v.model_dump(mode="json")
             row["title"] = script.payload.video_title if script else (topic.title if topic else v.topic_key)
             row["qa"] = qa.model_dump(mode="json")
-            has_remote = bool(settings.s3_public_base_url.strip())
             row["file_exists"] = Path(v.mp4_path).exists() or has_remote
+            row["permalink"] = pub.permalink if pub else ""
+            row["scheduled_for_ist"] = pub.scheduled_for_ist.isoformat() if pub and pub.scheduled_for_ist else None
             out.append(row)
         return out
 
@@ -232,12 +245,23 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def api_approve(
         topic_key: str,
         _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
         db: Database = Depends(_get_db),
     ) -> dict:
         try:
             rec = approve_video(db, topic_key)
-            db.add_log("publishing", f"Approved video {rec.topic_key} for scheduling.")
-            return rec.model_dump(mode="json")
+            ctrl = db.get_system_controls()
+            settings.ist_publish_slots = tuple(ctrl.ist_publish_slots)
+            scheduled = schedule_approved_videos(settings, db)
+            pub = db.get_publication(rec.topic_key)
+            slot_str = pub.scheduled_for_ist.isoformat() if pub and pub.scheduled_for_ist else None
+            db.add_log(
+                "publishing",
+                f"Approved video {rec.topic_key}" + (f" & scheduled for {slot_str}" if scheduled else "."),
+            )
+            payload = rec.model_dump(mode="json")
+            payload["scheduled_for_ist"] = slot_str
+            return payload
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
@@ -259,7 +283,16 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
     ) -> list[dict]:
-        return [p.model_dump(mode="json") for p in db.list_publications(limit=50)]
+        topics_by_key = {t.topic_key: t for t in db.list_topics(limit=200)}
+        scripts_by_key = {s.topic_key: s for s in db.list_scripts(limit=200)}
+        out = []
+        for p in db.list_publications(limit=50):
+            row = p.model_dump(mode="json")
+            sc = scripts_by_key.get(p.topic_key)
+            tp = topics_by_key.get(p.topic_key)
+            row["title"] = sc.payload.video_title if sc else (tp.title if tp else p.topic_key)
+            out.append(row)
+        return out
 
     @app.get("/api/analytics")
     def analytics_summary(
@@ -349,5 +382,61 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             return rec.model_dump(mode="json")
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/actions/publish-live/{topic_key}")
+    def action_publish_live(
+        topic_key: str,
+        _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        ctrl = db.get_system_controls()
+        if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
+            raise HTTPException(
+                status_code=409,
+                detail="Auto-publishing is disabled. Turn on 'Enable Auto-Publishing' first.",
+            )
+        video = db.get_video(topic_key)
+        if video is None:
+            raise HTTPException(status_code=404, detail="Video record not found.")
+        if video.status == VideoStatus.READY_FOR_APPROVAL:
+            try:
+                video = approve_video(db, topic_key)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+        pub = db.get_publication(video.topic_key)
+        video_url = ""
+        if pub and pub.public_video_url.startswith("https://"):
+            video_url = pub.public_video_url
+        elif settings.s3_public_base_url.strip():
+            video_url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{video.topic_key}.mp4"
+        if not video_url.startswith("https://"):
+            raise HTTPException(
+                status_code=400,
+                detail="Missing public HTTPS video URL (configure S3_PUBLIC_BASE_URL).",
+            )
+        settings.auto_publish_enabled = True
+        try:
+            rec = publish_reel(
+                settings=settings,
+                db=db,
+                topic_key_prefix=video.topic_key,
+                public_video_url=video_url,
+                live=True,
+            )
+            db.add_log("publishing", f"Live published {rec.topic_key}: {rec.permalink}")
+            return rec.model_dump(mode="json")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/actions/collect-insights")
+    def action_collect_insights(
+        _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        recs = collect_insights_for_published(settings, db)
+        db.add_log("analytics", f"Collected {len(recs)} Insights snapshot(s) from Dashboard.")
+        return {"collected": len(recs)}
 
     return app

@@ -67,7 +67,7 @@ jobs:
           AUTO_PUBLISH_ENABLED: ${{ secrets.AUTO_PUBLISH_ENABLED }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |
-          if [ "${{ github.event.inputs.live_publish }}" = "true" ]; then
+          if [ "${{ github.event.inputs.live_publish }}" = "true" ] || [ "${{ secrets.AUTO_PUBLISH_ENABLED }}" = "true" ]; then
             uv run ai-brand run-cycle --live --max-renders 2
           else
             uv run ai-brand run-cycle --max-renders 2

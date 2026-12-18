@@ -11,7 +11,7 @@ from ai_brand.config import Settings
 from ai_brand.db import Database
 from ai_brand.models import PublicationStatus, VideoStatus
 from ai_brand.notifications import send_notification
-from ai_brand.publishing.pipeline import publish_reel, schedule_approved_videos
+from ai_brand.publishing.pipeline import approve_video, publish_reel, schedule_approved_videos
 from ai_brand.publishing.scheduler import IST
 from ai_brand.research.pipeline import run_discovery_pipeline
 from ai_brand.scripts.pipeline import run_script_generation_batch
@@ -30,9 +30,10 @@ def run_autonomous_cycle(
         db.add_log("orchestrator", "Cycle skipped: automation is PAUSED.")
         return {"skipped": True, "reason": "paused"}
 
+    auto_pub_active = bool(controls.auto_publish_enabled or settings.auto_publish_enabled)
     settings.daily_video_target = controls.daily_video_target
     settings.ist_publish_slots = tuple(controls.ist_publish_slots)
-    settings.auto_publish_enabled = controls.auto_publish_enabled
+    settings.auto_publish_enabled = auto_pub_active
 
     report: dict[str, Any] = {
         "skipped": False,
@@ -122,20 +123,31 @@ def run_autonomous_cycle(
             report["errors"].append(err)
             db.add_log("cloud", err, level="ERROR")
 
-    # 6. Schedule approved videos and publish due slots if live & auto-publish enabled
+    # 6. Auto-approve QA-passed videos if autonomous live publishing is active, then schedule IST slots
+    if live_publish and auto_pub_active:
+        for v in db.list_videos(limit=50):
+            if v.status == VideoStatus.READY_FOR_APPROVAL:
+                try:
+                    approve_video(db, v.topic_key)
+                    db.add_log("publishing", f"Auto-approved QA-passed Reel {v.topic_key}.")
+                except ValueError as exc:
+                    db.add_log("publishing", f"Auto-approve skipped {v.topic_key}: {exc}", level="WARNING")
+
     try:
         scheduled = schedule_approved_videos(settings, db)
         report["scheduled"] = len(scheduled)
     except Exception as exc:
         report["errors"].append(f"Schedule error: {exc}")
 
-    if live_publish and controls.auto_publish_enabled:
+    if live_publish and auto_pub_active:
         now_ist = datetime.now(IST)
         for pub in db.list_publications(limit=20):
             if pub.status != PublicationStatus.SCHEDULED:
                 continue
             if pub.scheduled_for_ist and pub.scheduled_for_ist.astimezone(IST) <= now_ist:
                 url = uploaded_urls.get(pub.topic_key) or pub.public_video_url
+                if not url.startswith("https://") and settings.s3_public_base_url.strip():
+                    url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
                 try:
                     publish_reel(
                         settings=settings,

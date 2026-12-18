@@ -144,9 +144,9 @@ def publish_reel(
             f"Daily IST target reached ({published_today}/{settings.daily_video_target})."
         )
 
-    # Gate 5: File exists and under Meta 300 MB limit
+    # Gate 5: Verify local MP4 exists unless hosted remotely on HTTPS for cloud publishing
     mp4 = Path(video.mp4_path)
-    if not mp4.exists():
+    if not mp4.exists() and not public_video_url.startswith("https://"):
         raise ValueError(f"Rendered MP4 not found on disk: {mp4}")
 
     caption = format_instagram_caption(script)
