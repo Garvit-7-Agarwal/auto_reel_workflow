@@ -524,6 +524,15 @@ class Database:
             )
         return cur.rowcount > 0
 
+    def delete_video(self, topic_key: str) -> bool:
+        """Remove an unpublished/failed video row so a script can be re-rendered."""
+        with self._conn() as conn:
+            cur = conn.execute(
+                "DELETE FROM videos WHERE topic_key = ? AND status != ?",
+                (topic_key, VideoStatus.PUBLISHED.value),
+            )
+        return cur.rowcount > 0
+
     def save_publication(self, record: PublicationRecord) -> None:
         with self._conn() as conn:
             conn.execute(

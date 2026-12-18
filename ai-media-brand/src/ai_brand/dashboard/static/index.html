@@ -644,8 +644,8 @@
     async function runAction(url, label, btn) {
       await withButtonLock(btn, "Working...", async () => {
         toast(label);
-        await api(url, { method: "POST" });
-        toast("Done!", "ok");
+        const data = await api(url, { method: "POST" });
+        toast(data.message || "Done!", "ok");
         await refreshAll();
       });
     }

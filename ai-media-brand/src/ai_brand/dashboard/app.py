@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
+import httpx
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
@@ -17,7 +18,7 @@ from ai_brand.analytics.optimizer import compute_strategy_summary
 from ai_brand.cloud.storage import CloudStorageClient
 from ai_brand.config import Settings, get_settings
 from ai_brand.db import Database
-from ai_brand.models import TopicStatus, VideoStatus
+from ai_brand.models import PublicationStatus, TopicStatus, VideoStatus
 from ai_brand.publishing.pipeline import (
     approve_video,
     publish_reel,
@@ -368,16 +369,53 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         ctrl = db.get_system_controls()
         if ctrl.paused:
             raise HTTPException(status_code=409, detail="Automation is paused.")
-        remotion_dir = settings.project_root.parent / "remotion-studio"
-        if not remotion_dir.exists() or shutil.which("npx") is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Cloud Dashboard is web-only (no Remotion/FFmpeg). Run GitHub Actions '24/7 Autonomous AI Media Brand Cycle' to render new MP4s.",
-            )
         topic = db.get_topic(topic_key)
         script = db.get_script(topic_key)
         if topic is None or script is None:
             raise HTTPException(status_code=404, detail="Topic or script not found.")
+        existing_v = db.get_video(topic_key)
+        if existing_v and existing_v.status in (VideoStatus.QA_FAILED, VideoStatus.REJECTED):
+            db.delete_video(topic_key)
+        remotion_dir = settings.project_root.parent / "remotion-studio"
+        if not remotion_dir.exists() or shutil.which("npx") is None:
+            token = settings.github_token.strip()
+            if token:
+                gh_url = (
+                    f"https://api.github.com/repos/{settings.github_repo}"
+                    f"/actions/workflows/{settings.github_workflow_file}/dispatches"
+                )
+                try:
+                    resp = httpx.post(
+                        gh_url,
+                        headers={
+                            "Authorization": f"Bearer {token}",
+                            "Accept": "application/vnd.github+json",
+                        },
+                        json={
+                            "ref": "main",
+                            "inputs": {"live_publish": "true" if ctrl.auto_publish_enabled else "false"},
+                        },
+                        timeout=12.0,
+                    )
+                    if resp.status_code in (200, 201, 204):
+                        db.add_log("video", f"Dispatched cloud render via GitHub Actions for {topic_key}.")
+                        return {
+                            "status": "dispatched_to_github_actions",
+                            "topic_key": topic_key,
+                            "message": "Cloud render started on GitHub Actions! Refresh Reels & Approvals in ~3-5 minutes.",
+                        }
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"GitHub Actions dispatch failed (HTTP {resp.status_code}). Check GITHUB_TOKEN permissions.",
+                    )
+                except HTTPException:
+                    raise
+                except Exception as exc:
+                    raise HTTPException(status_code=502, detail=f"GitHub Actions dispatch error: {exc}")
+            raise HTTPException(
+                status_code=400,
+                detail="Cloud Dashboard is web-only (no Remotion/FFmpeg). Add GITHUB_TOKEN in Render for 1-click rendering, or run GitHub Actions '24/7 Autonomous AI Media Brand Cycle'.",
+            )
         try:
             rec = produce_video_for_topic(settings=settings, db=db, topic=topic, script=script)
         except Exception as exc:
@@ -466,5 +504,43 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         recs = collect_insights_for_published(settings, db)
         db.add_log("analytics", f"Collected {len(recs)} Insights snapshot(s) from Dashboard.")
         return {"collected": len(recs)}
+
+    @app.post("/api/actions/publish-due")
+    def action_publish_due(
+        _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        ctrl = db.get_system_controls()
+        if ctrl.paused:
+            return {"published": 0, "skipped": "paused"}
+        if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
+            return {"published": 0, "skipped": "auto_publish_disabled"}
+        settings.auto_publish_enabled = True
+        now_ist = datetime.now(IST)
+        published_keys: list[str] = []
+        errors: list[str] = []
+        for pub in db.list_publications(limit=25):
+            if pub.status != PublicationStatus.SCHEDULED or not pub.scheduled_for_ist:
+                continue
+            if pub.scheduled_for_ist.astimezone(IST) <= now_ist:
+                url = pub.public_video_url
+                if not url.startswith("https://") and settings.s3_public_base_url.strip():
+                    url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
+                try:
+                    rec = publish_reel(
+                        settings=settings,
+                        db=db,
+                        topic_key_prefix=pub.topic_key,
+                        public_video_url=url,
+                        live=True,
+                    )
+                    published_keys.append(rec.topic_key)
+                    db.add_log("publishing", f"Cron published due Reel {rec.topic_key}: {rec.permalink}")
+                except Exception as exc:
+                    errors.append(f"{pub.topic_key}: {exc}")
+                    db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
+        insights_n = len(collect_insights_for_published(settings, db))
+        return {"published": len(published_keys), "published_keys": published_keys, "insights_collected": insights_n, "errors": errors}
 
     return app

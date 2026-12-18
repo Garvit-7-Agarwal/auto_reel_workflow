@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     gemini_script_model: str = "gemini-3.5-flash-lite"
     gemini_verifier_model: str = "gemini-3.1-flash-lite"
     github_token: str = ""
+    github_repo: str = "Garvit-7-Agarwal/auto_reel_workflow"
+    github_workflow_file: str = "autonomous_pipeline.yml"
 
     daily_video_target: int = 5
     timezone: str = "Asia/Kolkata"

@@ -193,6 +193,10 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     assert r_render_guard.status_code == 400
     assert "web-only" in r_render_guard.json()["detail"].lower()
 
+    r_due = client.post("/api/actions/publish-due")
+    assert r_due.status_code == 200
+    assert r_due.json()["skipped"] == "auto_publish_disabled"
+
     r_logs = client.get("/api/logs")
     assert r_logs.status_code == 200
     assert len(r_logs.json()) >= 2
