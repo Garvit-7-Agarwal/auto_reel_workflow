@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from ai_brand.analytics.insights_client import collect_insights_for_published
 from ai_brand.analytics.optimizer import compute_strategy_summary
+from ai_brand.cloud.storage import CloudStorageClient
 from ai_brand.config import Settings, get_settings
 from ai_brand.db import Database
 from ai_brand.models import TopicStatus, VideoStatus
@@ -205,7 +206,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         topics_by_key = {t.topic_key: t for t in db.list_topics(limit=200)}
         scripts_by_key = {s.topic_key: s for s in db.list_scripts(limit=200)}
         pubs_by_key = {p.topic_key: p for p in db.list_publications(limit=200)}
-        has_remote = bool(settings.s3_public_base_url.strip())
+        remote_keys: set[str] | None = None
+        if settings.storage_configured and settings.s3_public_base_url.strip():
+            try:
+                remote_keys = set(CloudStorageClient(settings)._existing_key_sizes("reels").keys())
+            except Exception:
+                remote_keys = None
+        has_public_base = bool(settings.s3_public_base_url.strip())
         out = []
         for v in db.list_videos(limit=50):
             topic = topics_by_key.get(v.topic_key)
@@ -215,7 +222,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             row = v.model_dump(mode="json")
             row["title"] = script.payload.video_title if script else (topic.title if topic else v.topic_key)
             row["qa"] = qa.model_dump(mode="json")
-            row["file_exists"] = Path(v.mp4_path).exists() or has_remote
+            remote_exists = (
+                f"reels/{v.topic_key}.mp4" in remote_keys
+                if remote_keys is not None
+                else has_public_base
+            )
+            row["file_exists"] = Path(v.mp4_path).exists() or remote_exists
             row["permalink"] = pub.permalink if pub else ""
             row["scheduled_for_ist"] = pub.scheduled_for_ist.isoformat() if pub and pub.scheduled_for_ist else None
             out.append(row)

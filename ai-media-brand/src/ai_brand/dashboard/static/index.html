@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Media Brand — Control Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
   <style>
     :root {
       --bg: #f6f7f9;
@@ -423,7 +424,7 @@
               <strong style="max-width:72%">${escapeHtml(v.title)}</strong>
               <span class="pill ${v.status === 'approved' || v.status === 'published' ? 'ok' : v.status === 'qa_failed' || v.status === 'rejected' ? 'bad' : 'warn'}">${escapeHtml(v.status)}</span>
             </div>
-            ${v.file_exists ? `<video class="reel-player" controls preload="metadata" playsinline src="/api/videos/${v.topic_key}/file"></video>` : `<p>MP4 missing in storage</p>`}
+            ${v.file_exists ? `<video class="reel-player" controls preload="metadata" playsinline src="/api/videos/${v.topic_key}/file"></video>` : `<div class="qa-box" style="background:#f3f4f6;padding:14px;border-radius:12px;">${v.status === 'published' ? 'Live on Instagram (cloud storage freed after publishing).' : 'Preview removed by automated QA/storage cleanup.'}</div>`}
             <div class="qa-box">
               <div><strong>${qa.width || 1080}x${qa.height || 1920}</strong> @ ${qa.fps || 60}fps &middot; ${qa.duration_sec || v.duration_sec}s &middot; ${qa.file_size_mb || '?'} MB &middot; ${qa.integrated_lufs ?? '?'} LUFS</div>
               <div style="margin-top:4px">
