@@ -33,18 +33,50 @@ class CloudStorageClient:
                 kwargs["endpoint_url"] = settings.s3_endpoint_url.strip()
             self.client = boto3.client(**kwargs)
 
+    def _existing_key_sizes(self, prefix: str) -> dict[str, int]:
+        """Best-effort map of existing S3 keys to byte sizes for idempotent sync."""
+        sizes: dict[str, int] = {}
+        try:
+            paginator = self.client.get_paginator("list_objects_v2")
+            clean_prefix = prefix.rstrip("/") + "/"
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=clean_prefix):
+                for obj in page.get("Contents", []):
+                    if "Key" in obj and "Size" in obj:
+                        sizes[str(obj["Key"])] = int(obj["Size"])
+        except Exception:
+            pass
+        return sizes
+
     def sync_styles_to_cloud(self, styles_dir: Path, prefix: str = "styles") -> int:
         """Upload local Styles folder to cloud object storage preserving subpaths."""
         if not styles_dir.exists():
             raise FileNotFoundError(f"Styles folder not found: {styles_dir}")
+        is_supabase = "supabase" in getattr(self.client, "_endpoint", None).__str__().lower()
+        existing = self._existing_key_sizes(prefix)
         uploaded = 0
         for path in sorted(styles_dir.rglob("*")):
             if not path.is_file() or path.name.startswith("."):
                 continue
+            size_bytes = path.stat().st_size
+            if is_supabase and size_bytes > int(49.5 * 1024 * 1024):
+                print(
+                    f"[sync-styles] Skipping oversized file for Supabase free tier "
+                    f"({size_bytes / (1024 * 1024):.1f} MB > 49.5 MB): {path.name}"
+                )
+                continue
             rel = path.relative_to(styles_dir).as_posix()
             key = f"{prefix.rstrip('/')}/{rel}"
-            self.client.upload_file(str(path), self.bucket, key)
-            uploaded += 1
+            if existing.get(key) == size_bytes:
+                continue
+            try:
+                self.client.upload_file(str(path), self.bucket, key)
+                uploaded += 1
+            except Exception as exc:
+                msg = str(exc)
+                if "EntityTooLarge" in msg or "413" in msg or "maximum allowed size" in msg.lower():
+                    print(f"[sync-styles] Skipping file exceeding storage limit: {path.name}")
+                    continue
+                raise
         return uploaded
 
     def download_styles_from_cloud(self, target_dir: Path, prefix: str = "styles") -> int:
