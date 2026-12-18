@@ -169,3 +169,32 @@ def run_autonomous_cycle(
 
     db.add_log("orchestrator", f"Cycle finished at {datetime.now(timezone.utc).isoformat()}: {report}")
     return report
+
+
+def get_launch_readiness(settings: Settings, db: Database) -> dict[str, Any]:
+    """Audit credentials, storage, approved Reels, and safety locks without publishing."""
+    controls = db.get_system_controls()
+    videos = db.list_videos(limit=100)
+    approved = [v for v in videos if v.status == VideoStatus.APPROVED]
+    waiting = [v for v in videos if v.status == VideoStatus.READY_FOR_APPROVAL]
+    checks = {
+        "gemini_api_key": bool(settings.gemini_api_key.strip()),
+        "cloud_postgres": settings.is_postgres,
+        "cloud_storage_r2_s3": settings.storage_configured and bool(settings.s3_public_base_url.strip()),
+        "meta_graph_credentials": bool(settings.meta_access_token.strip() and settings.meta_ig_user_id.strip()),
+        "dashboard_password": bool(settings.dashboard_password.strip()),
+        "approved_reels_ready": len(approved) > 0,
+    }
+    return {
+        "checks": checks,
+        "ready_for_24x7_cloud": all(
+            checks[k] for k in ("gemini_api_key", "cloud_postgres", "cloud_storage_r2_s3", "dashboard_password")
+        ),
+        "ready_for_controlled_live_publish": all(
+            checks[k] for k in ("cloud_storage_r2_s3", "meta_graph_credentials", "approved_reels_ready")
+        ),
+        "safe_approval_mode": not (settings.auto_publish_enabled or controls.auto_publish_enabled),
+        "approved_count": len(approved),
+        "waiting_approval_count": len(waiting),
+        "paused": controls.paused,
+    }

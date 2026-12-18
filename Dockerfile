@@ -31,4 +31,4 @@ WORKDIR /app/ai-media-brand
 EXPOSE 8080
 
 # Default command launches the Control Dashboard; override CMD for worker runs (`ai-brand run-cycle`)
-CMD ["uvicorn", "ai_brand.dashboard.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "uvicorn ai_brand.dashboard.app:create_app --factory --host 0.0.0.0 --port ${PORT:-8080}"]

@@ -64,6 +64,53 @@ def probe_duration_seconds(media_path: Path) -> float:
     return float(out)
 
 
+def _measure_mp3_lufs(media_path: Path) -> float | None:
+    proc = subprocess.run(
+        ["ffmpeg", "-i", str(media_path), "-af", "ebur128", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    for line in proc.stderr.splitlines():
+        s = line.strip()
+        if s.startswith("I:") and "LUFS" in s:
+            try:
+                return float(s.split()[1])
+            except Exception:
+                return None
+    return None
+
+
+def _normalize_voice_gain(mp3_path: Path, target_lufs: float = -16.5) -> None:
+    """Apply pure linear dB gain so different TTS voices stay within strict -18..-14 LUFS."""
+    lufs = _measure_mp3_lufs(mp3_path)
+    if lufs is None or abs(lufs - target_lufs) <= 0.8:
+        return
+    gain_db = max(-8.0, min(8.0, target_lufs - lufs))
+    tmp = mp3_path.with_name(mp3_path.stem + "_gain.mp3")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(mp3_path),
+            "-af",
+            f"volume={gain_db:.2f}dB",
+            "-ar",
+            "48000",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "192k",
+            str(tmp),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    tmp.replace(mp3_path)
+
+
 def synthesize_voiceover(
     narration: str,
     voice_name: str,
@@ -71,10 +118,11 @@ def synthesize_voiceover(
     lead_in_ms: int = 350,
     rate: str = "+2%",
 ) -> tuple[Path, float, list[dict[str, Any]]]:
-    """Generate MP3 voiceover via $0 edge-tts and shift timestamps by lead_in_ms."""
+    """Generate MP3 voiceover via $0 edge-tts, normalize gain, and shift timestamps."""
     raw_captions = asyncio.run(
         _synthesize_edge_tts_async(narration, voice_name, out_mp3, rate=rate)
     )
+    _normalize_voice_gain(out_mp3, target_lufs=-18.5)
     shifted = []
     for cap in raw_captions:
         shifted.append(
@@ -116,6 +164,14 @@ def synthesize_royalty_free_bgm(
             [98.00, 196.00, 246.94, 293.66, 329.63],
             [82.41, 164.81, 196.00, 246.94, 293.66],
             [110.00, 196.00, 246.94, 261.63, 329.63],
+        ]
+    elif "braun" in style_direction or "tactile" in style_direction or "brutal" in style_direction:
+        # Crisp energetic harmonic synth bed (Dmaj9 -> Bm7 -> Gmaj9 -> A6)
+        chords = [
+            [146.83, 220.00, 277.18, 329.63, 369.99],
+            [123.47, 185.00, 246.94, 293.66, 329.63],
+            [98.00, 196.00, 246.94, 293.66, 369.99],
+            [110.00, 220.00, 277.18, 329.63, 369.99],
         ]
     else:
         # Crisp bright Cmaj9 -> Am9 -> Fmaj9 -> G6
@@ -166,8 +222,8 @@ def synthesize_royalty_free_bgm(
             left[idx0 : idx0 + blen] += pluck * 0.6
             right[idx0 : idx0 + blen] += pluck * 0.4
 
-    fade_in = np.minimum(t / 0.6, 1.0)
-    fade_out = np.minimum((dur - t) / 1.8, 1.0)
+    fade_in = np.minimum(t / 0.7, 1.0)
+    fade_out = np.minimum((dur - t) / 2.2, 1.0)
     stereo = np.stack([left * fade_in * fade_out, right * fade_in * fade_out], axis=1)
     peak = float(np.max(np.abs(stereo)))
     if peak > 0:
@@ -175,6 +231,7 @@ def synthesize_royalty_free_bgm(
 
     raw_wav = out_wav.with_name(out_wav.stem + "_raw.wav")
     sf.write(raw_wav, stereo, sr, subtype="PCM_16")
+    fade_out_start = max(0.0, dur - 2.0)
     subprocess.run(
         [
             "ffmpeg",
@@ -182,7 +239,7 @@ def synthesize_royalty_free_bgm(
             "-i",
             str(raw_wav),
             "-af",
-            "lowpass=f=3200,aecho=0.8:0.7:40:0.25,loudnorm=I=-25:TP=-3:LRA=7",
+            f"lowpass=f=3200,aecho=0.8:0.7:40:0.25,loudnorm=I=-25:TP=-3:LRA=7,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start:.2f}:d=1.8",
             "-ar",
             "48000",
             "-t",

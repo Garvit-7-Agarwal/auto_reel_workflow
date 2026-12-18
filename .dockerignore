@@ -1,11 +1,20 @@
 .git
-.env
-.env.*
+.git-backups
+.venv
 **/.venv
 **/node_modules
 **/__pycache__
 **/.pytest_cache
+.env
+ai-media-brand/.env
 ai-media-brand/data
 ai-media-brand/output
+Styles folder used in the video
+remotion-studio/public/assets
+remotion-studio/public/audio
+remotion-studio/public/jobs
+*.db
 *.mp4
-.DS_Store
+*.mov
+*.wav
+*.mp3

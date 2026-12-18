@@ -79,7 +79,7 @@ class MetaGraphClient:
         return self._request(
             "GET",
             f"/{self.ig_user_id}",
-            params={"fields": "id,username,account_type"},
+            params={"fields": "id,username,name,followers_count,media_count"},
         )
 
     def check_publishing_limit(self) -> dict[str, Any]:

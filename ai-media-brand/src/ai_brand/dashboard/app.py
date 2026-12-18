@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
@@ -201,7 +201,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             row = v.model_dump(mode="json")
             row["title"] = script.payload.video_title if script else (topic.title if topic else v.topic_key)
             row["qa"] = qa.model_dump(mode="json")
-            row["file_exists"] = Path(v.mp4_path).exists()
+            has_remote = bool(settings.s3_public_base_url.strip())
+            row["file_exists"] = Path(v.mp4_path).exists() or has_remote
             out.append(row)
         return out
 
@@ -210,14 +211,20 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         topic_key: str,
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
-    ) -> FileResponse:
+    ) -> Response:
         rec = db.get_video(topic_key)
         if rec is None:
             raise HTTPException(status_code=404, detail="Video record not found")
         mp4 = Path(rec.mp4_path)
-        if not mp4.exists():
-            raise HTTPException(status_code=404, detail="MP4 file missing on disk")
-        return FileResponse(path=mp4, media_type="video/mp4", filename=mp4.name)
+        if mp4.exists():
+            return FileResponse(path=mp4, media_type="video/mp4", filename=mp4.name)
+        pub = db.get_publication(topic_key)
+        if pub and pub.public_video_url.startswith("https://"):
+            return RedirectResponse(url=pub.public_video_url)
+        if settings.s3_public_base_url.strip():
+            remote_url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{topic_key}.mp4"
+            return RedirectResponse(url=remote_url)
+        raise HTTPException(status_code=404, detail="MP4 file missing on disk")
 
     @app.post("/api/videos/{topic_key}/approve")
     def api_approve(

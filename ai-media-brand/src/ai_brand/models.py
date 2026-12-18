@@ -121,6 +121,13 @@ class VisualAssetType(str, Enum):
     AI_PRESENTER = "ai_presenter"
 
 
+class NarrativeStructure(str, Enum):
+    RESULT_FIRST = "result_first_reveal"
+    PROBLEM_VS_SOLUTION = "problem_vs_solution"
+    LIVE_DEMO_WALKTHROUGH = "live_demo_walkthrough"
+    CURIOSITY_EXPLAINER = "curiosity_explainer"
+
+
 class StoryboardScene(BaseModel):
     """One visual scene aligned with a portion of the voiceover."""
 
@@ -130,6 +137,11 @@ class StoryboardScene(BaseModel):
     visual_instruction: str
     on_screen_text: str
     visual_asset_type: VisualAssetType
+    motion_preset: str = ""
+    interaction_prompt: str = ""
+    hero_metric: str = ""
+    comparison_pair: list[str] = Field(default_factory=list)
+    visual_mood: str = "clean"
 
 
 class GeneratedScriptPayload(BaseModel):
@@ -141,6 +153,7 @@ class GeneratedScriptPayload(BaseModel):
     estimated_duration_sec: float
     voice_name: str
     visual_style_direction: str
+    narrative_structure: NarrativeStructure = NarrativeStructure.CURIOSITY_EXPLAINER
     storyboard: list[StoryboardScene]
     subtitle_phrases: list[str]
     instagram_caption: str
