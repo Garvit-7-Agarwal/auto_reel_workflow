@@ -170,6 +170,8 @@ class Database:
     """Dual-backend persistent store (SQLite locally, PostgreSQL in cloud)."""
 
     def __init__(self, db_target: Path | str) -> None:
+        if isinstance(db_target, str):
+            db_target = db_target.strip()
         if isinstance(db_target, str) and db_target.startswith(("postgresql://", "postgres://")):
             self.is_postgres = True
             self.database_url = db_target

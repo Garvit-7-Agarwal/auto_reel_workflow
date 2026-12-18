@@ -1,6 +1,8 @@
 """Central configuration for the AI media brand system."""
 
 from pathlib import Path
+from typing import Any
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -45,6 +47,13 @@ class Settings(BaseSettings):
 
     # Optional Discord/Slack/Telegram webhook for worker alerts
     notify_webhook_url: str = ""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _strip_string_env_values(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @property
     def is_postgres(self) -> bool:

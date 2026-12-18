@@ -108,3 +108,12 @@ def test_notification_webhook_and_paused_cycle(tmp_path: Path) -> None:
     assert readiness["safe_approval_mode"] is True
     assert readiness["ready_for_controlled_live_publish"] is False
     assert readiness["checks"]["meta_graph_credentials"] is False
+
+    noisy = Settings(
+        _env_file=None,
+        project_root=tmp_path,
+        database_url=f"sqlite:///{db_path}\n",
+        s3_region=" eu-central-1\n",
+    )
+    assert noisy.database_url.endswith(".db")
+    assert noisy.s3_region == "eu-central-1"
