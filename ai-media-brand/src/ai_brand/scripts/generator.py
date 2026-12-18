@@ -15,17 +15,26 @@ AVAILABLE_FREE_VOICES = (
 )
 
 STYLE_DIRECTIONS = (
-    "clean_light_architectural_grid (Swiss/Vercel light grid, 60-70% open space, crisp cards)",
-    "dark_ide_code_walkthrough (dark terminal/editor focus, syntax highlights, live CLI/code)",
-    "product_demo_screen_capture (browser UI walkthrough + crisp callouts + kinetic titles)",
-    "editorial_diagram_storytelling (warm paper/serif aesthetic, animated architecture/flow diagrams)",
-    "tactile_hardware_explainer (clean 3D/studio aesthetic + bold single metrics)",
+    "clean_light_architectural_grid (Vercel/Swiss cobalt grid, 60-70% open space, crisp animated cards)",
+    "braun_swiss_orange (Alabaster hardware lab, vernier/metric counters, #FF5500 laser accents)",
+    "dark_ide_code_walkthrough (dark terminal/editor focus, syntax highlight glide, live CLI/code)",
+    "product_demo_screen_capture (browser UI walkthrough + cursor click simulator + kinetic reveals)",
+    "editorial_diagram_storytelling (warm paper/serif aesthetic, animated architecture/flow traces)",
+    "neo_brutalist_zine (off-white dot-grid, punchy split before/after comparison cards)",
+    "d10_tactile_3d (photorealistic tactile 3D hardware/studio aesthetic paired with bold single metrics)",
+)
+
+STORYTELLING_STRUCTURES = (
+    "result_first_reveal (start with the finished output or capability first, then show how it works)",
+    "problem_vs_solution (start with the real developer/user friction, then reveal the faster workflow)",
+    "live_demo_walkthrough (hook with curiosity, step through genuine product UI, end with takeaway)",
+    "curiosity_explainer (open with a surprising verified question/stat, unpack visually, close with CTA)",
 )
 
 
 def build_script_prompt(topic: VerifiedTopic, source_text: str) -> str:
-    """Build a strictly grounded prompt from verified source facts only."""
-    return f"""You are writing and storyboarding a vertical Instagram Reel for a beginner-friendly AI media brand.
+    """Build a strictly grounded prompt focused on retention, clarity, and visual storytelling."""
+    return f"""You are writing and storyboarding a high-retention vertical Instagram Reel / YouTube Short for a beginner-friendly AI media brand.
 
 TOPIC METADATA:
 - Title: {topic.title}
@@ -42,20 +51,24 @@ VERIFIED SOURCE CONTENT (USE ONLY FACTS FOUND HERE OR IN TOPIC METADATA ABOVE):
 {source_text}
 \"\"\"
 
-STRICT RULES:
-1. NEVER invent statistics, benchmarks, percentages, release dates, pricing, or unverified features. If pricing or release details aren't stated in the source, say so honestly or focus on what IS confirmed.
-2. Write in simple, natural, conversational English that a curious beginner can understand immediately.
-3. Start with a strong, curiosity-driven hook in the first 3 seconds (no generic "Hey guys welcome back").
-4. Aim for ~60 to 90 seconds naturally (roughly 140 to 215 spoken words), or shorter if the topic is simple—NEVER pad with filler sentences.
-5. Include practical value (what it does, how someone can actually try/use it, or why it matters) and end with a meaningful takeaway or CTA.
+STRICT GROUNDING & RETENTION RULES:
+1. NEVER invent statistics, benchmarks, percentages, release dates, pricing, or unverified features.
+2. FIRST 3 SECONDS ARE CRITICAL: Scene 1 MUST be a 2.2-3.2 second curiosity hook (bold factual question, surprising verified output, or sharp before-vs-after contrast)—NO slow intro or "Hey guys".
+3. Choose the best narrative_structure from: {", ".join(STORYTELLING_STRUCTURES)}. Vary storytelling across topics—whenever possible, show the result before explaining how it works.
+4. Pace scenes purposefully (aim for 7-12 scenes of 2.0s to 4.5s each—never let one visual animation sit unchanged past 5 seconds). Keep narration conversational, energetic, simple English (~130-210 words when depth justifies it, shorter if simple; never pad).
+5. End with a natural, memorable 2-3 second payoff CTA grounded in practical value.
 6. Pick ONE voice_name (exact ID only, e.g. "en-US-AndrewMultilingualNeural") from:
    {", ".join(AVAILABLE_FREE_VOICES)}
-   (Use an Indian English voice when the story is specifically focused on India or Indian users, otherwise choose the best match.)
-7. Pick a topic-appropriate visual_style_direction from (and vary styles across topics):
+   (Use an Indian English voice when the story focuses on India or Indian audiences.)
+7. Pick a topic-appropriate visual_style_direction from (vary across topics):
    {", ".join(STYLE_DIRECTIONS)}
-8. Never request the creator's personal face/avatar. Prefer screen_recording, product_screenshot, motion_diagram, code_walkthrough, b_roll, or ai_illustration.
-9. Keep on_screen_text ultra-minimal (1-4 words per scene). No HUD bars or decorative '//' separators.
-10. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made so an independent verifier can check them.
+8. Per scene, design visual variety—never repeat consecutive identical animations:
+   - Never request the creator's personal face/avatar.
+   - Use visual_asset_type thoughtfully (product_screenshot/screen_recording first when real UI exists, then motion_diagram, code_walkthrough, ai_illustration for tactile 3D metaphors, or b_roll when it matches scene mood).
+   - Set motion_preset (e.g. kinetic_mask_hook, cursor_click_demo, split_comparison, odometer_caliper, packet_flow, code_spotlight, tactile_3d_showcase, ken_burns_push) and visual_mood (energetic, focused, warm, dramatic, clean).
+   - If the source provides a genuine verified metric/number, put it concisely in hero_metric (e.g. "10x", "$0"); if comparing before vs after, set comparison_pair (2 short labels); if showing typing/UI prompt, set interaction_prompt to a truthful realistic example.
+9. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving 60-70% clean negative space. Zero HUD bars or '//' separators.
+10. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
 """
 
 

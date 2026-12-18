@@ -15,7 +15,7 @@ from ai_brand.config import get_settings
 from ai_brand.dashboard.app import create_app
 from ai_brand.db import Database
 from ai_brand.models import TopicStatus
-from ai_brand.orchestrator import run_autonomous_cycle
+from ai_brand.orchestrator import get_launch_readiness, run_autonomous_cycle
 from ai_brand.publishing.pipeline import (
     approve_video,
     publish_reel,
@@ -151,6 +151,27 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_launch_check(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    state = get_launch_readiness(settings, db)
+    table = Table(title="Phase 10 Controlled Launch Readiness", show_lines=True)
+    table.add_column("Requirement", width=34)
+    table.add_column("Status", width=16)
+    for k, ok in state["checks"].items():
+        table.add_row(k, "[green]READY[/green]" if ok else "[yellow]MISSING[/yellow]")
+    table.add_row(
+        "safe_approval_mode",
+        "[green]ON (Approval Required)[/green]" if state["safe_approval_mode"] else "[red]OFF (Auto-Publish)[/red]",
+    )
+    console.print(table)
+    console.print(
+        f"Approved Reels: {state['approved_count']} | Waiting Approval: {state['waiting_approval_count']} | "
+        f"Cloud 24/7 Ready: {state['ready_for_24x7_cloud']} | Live IG Ready: {state['ready_for_controlled_live_publish']}"
+    )
+    return 0
+
+
 def cmd_approve_video(args: argparse.Namespace) -> int:
     settings = get_settings()
     db = Database.from_settings(settings)
@@ -257,6 +278,27 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         max_renders=args.max_renders,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
+    return 0
+
+
+def cmd_launch_check(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    state = get_launch_readiness(settings, db)
+    table = Table(title="Phase 10 Controlled Launch Readiness", show_lines=True)
+    table.add_column("Requirement", width=34)
+    table.add_column("Status", width=16)
+    for k, ok in state["checks"].items():
+        table.add_row(k, "[green]READY[/green]" if ok else "[yellow]MISSING[/yellow]")
+    table.add_row(
+        "safe_approval_mode",
+        "[green]ON (Approval Required)[/green]" if state["safe_approval_mode"] else "[red]OFF (Auto-Publish)[/red]",
+    )
+    console.print(table)
+    console.print(
+        f"Approved Reels: {state['approved_count']} | Waiting Approval: {state['waiting_approval_count']} | "
+        f"Cloud 24/7 Ready: {state['ready_for_24x7_cloud']} | Live IG Ready: {state['ready_for_controlled_live_publish']}"
+    )
     return 0
 
 
@@ -403,6 +445,27 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_launch_check(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    state = get_launch_readiness(settings, db)
+    table = Table(title="Phase 10 Controlled Launch Readiness", show_lines=True)
+    table.add_column("Requirement", width=34)
+    table.add_column("Status", width=16)
+    for k, ok in state["checks"].items():
+        table.add_row(k, "[green]READY[/green]" if ok else "[yellow]MISSING[/yellow]")
+    table.add_row(
+        "safe_approval_mode",
+        "[green]ON (Approval Required)[/green]" if state["safe_approval_mode"] else "[red]OFF (Auto-Publish)[/red]",
+    )
+    console.print(table)
+    console.print(
+        f"Approved Reels: {state['approved_count']} | Waiting Approval: {state['waiting_approval_count']} | "
+        f"Cloud 24/7 Ready: {state['ready_for_24x7_cloud']} | Live IG Ready: {state['ready_for_controlled_live_publish']}"
+    )
+    return 0
+
+
 def cmd_approve_video(args: argparse.Namespace) -> int:
     settings = get_settings()
     db = Database.from_settings(settings)
@@ -512,6 +575,27 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_launch_check(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    state = get_launch_readiness(settings, db)
+    table = Table(title="Phase 10 Controlled Launch Readiness", show_lines=True)
+    table.add_column("Requirement", width=34)
+    table.add_column("Status", width=16)
+    for k, ok in state["checks"].items():
+        table.add_row(k, "[green]READY[/green]" if ok else "[yellow]MISSING[/yellow]")
+    table.add_row(
+        "safe_approval_mode",
+        "[green]ON (Approval Required)[/green]" if state["safe_approval_mode"] else "[red]OFF (Auto-Publish)[/red]",
+    )
+    console.print(table)
+    console.print(
+        f"Approved Reels: {state['approved_count']} | Waiting Approval: {state['waiting_approval_count']} | "
+        f"Cloud 24/7 Ready: {state['ready_for_24x7_cloud']} | Live IG Ready: {state['ready_for_controlled_live_publish']}"
+    )
+    return 0
+
+
 def _print_topics_table(topics: list, title: str) -> None:
     table = Table(title=title, show_lines=True)
     table.add_column("Score", justify="right", style="bold green", width=6)
@@ -602,6 +686,9 @@ def main() -> int:
     p_cyc.add_argument("--live", action="store_true", help="Publish scheduled Reels if auto_publish_enabled=true")
     p_cyc.add_argument("--max-renders", type=int, default=None, help="Limit MP4 renders in this cycle")
     p_cyc.set_defaults(func=cmd_run_cycle)
+
+    p_chk = sub.add_parser("launch-check", help="Inspect Phase 10 cloud and Meta live-launch readiness")
+    p_chk.set_defaults(func=cmd_launch_check)
 
     args = parser.parse_args()
     return args.func(args)

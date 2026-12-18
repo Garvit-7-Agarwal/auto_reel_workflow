@@ -19,7 +19,13 @@ out/
 # Local media assets & rendered outputs (do not commit large binaries)
 Styles folder used in the video/
 output/
+remotion-studio/node_modules/
+remotion-studio/out/
+remotion-studio/dist/
+remotion-studio/public/assets/
+remotion-studio/public/audio/
 remotion-studio/public/jobs/
+.git-backups/
 *.mp4
 *.mov
 *.wav

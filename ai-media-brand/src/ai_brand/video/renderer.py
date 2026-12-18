@@ -31,22 +31,22 @@ def render_with_remotion(
         props_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
-        subprocess.run(
-            [
-                "npx",
-                "remotion",
-                "render",
-                "DynamicBrandReel",
-                str(out_mp4.resolve()),
-                f"--props={props_path.resolve()}",
-                "--codec=h264",
-                "--crf=18",
-                "--pixel-format=yuv420p",
-                "--quiet",
-            ],
-            cwd=str(remotion_dir),
-            check=True,
-        )
+        cmd_base = [
+            "npx",
+            "remotion",
+            "render",
+            "DynamicBrandReel",
+            str(out_mp4.resolve()),
+            f"--props={props_path.resolve()}",
+            "--codec=h264",
+            "--crf=18",
+            "--pixel-format=yuv420p",
+            "--quiet",
+        ]
+        try:
+            subprocess.run([*cmd_base, "--concurrency=3"], cwd=str(remotion_dir), check=True)
+        except subprocess.CalledProcessError:
+            subprocess.run([*cmd_base, "--concurrency=2"], cwd=str(remotion_dir), check=True)
         return out_mp4
     finally:
         if cleanup_public_job and public_job_dir.exists():

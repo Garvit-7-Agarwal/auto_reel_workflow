@@ -10,7 +10,7 @@ from ai_brand.config import Settings
 from ai_brand.db import Database
 from ai_brand.models import SystemControls
 from ai_brand.notifications import send_notification
-from ai_brand.orchestrator import run_autonomous_cycle
+from ai_brand.orchestrator import get_launch_readiness, run_autonomous_cycle
 
 
 class _FakePaginator:
@@ -91,10 +91,19 @@ def test_notification_webhook_and_paused_cycle(tmp_path: Path) -> None:
     assert len(received) == 1
 
     db_path = tmp_path / "cycle.db"
-    settings = Settings(project_root=tmp_path, database_url=f"sqlite:///{db_path}")
+    settings = Settings(
+        _env_file=None,
+        project_root=tmp_path,
+        database_url=f"sqlite:///{db_path}",
+    )
     db = Database.from_settings(settings)
     db.save_system_controls(SystemControls(paused=True, updated_at=datetime.now(timezone.utc)))
 
     res = run_autonomous_cycle(settings=settings, db=db)
     assert res["skipped"] is True
     assert res["reason"] == "paused"
+
+    readiness = get_launch_readiness(settings, db)
+    assert readiness["safe_approval_mode"] is True
+    assert readiness["ready_for_controlled_live_publish"] is False
+    assert readiness["checks"]["meta_graph_credentials"] is False

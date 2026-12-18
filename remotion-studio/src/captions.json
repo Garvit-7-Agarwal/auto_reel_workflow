@@ -1,0 +1,639 @@
+[
+  {
+    "text": " What",
+    "startMs": 400,
+    "endMs": 620,
+    "timestampMs": 510,
+    "confidence": 0.923
+  },
+  {
+    "text": " if",
+    "startMs": 620,
+    "endMs": 700,
+    "timestampMs": 660,
+    "confidence": 0.983
+  },
+  {
+    "text": " I",
+    "startMs": 700,
+    "endMs": 820,
+    "timestampMs": 760,
+    "confidence": 0.98
+  },
+  {
+    "text": " told",
+    "startMs": 820,
+    "endMs": 1040,
+    "timestampMs": 930,
+    "confidence": 0.995
+  },
+  {
+    "text": " you",
+    "startMs": 1040,
+    "endMs": 1220,
+    "timestampMs": 1130,
+    "confidence": 0.998
+  },
+  {
+    "text": " that",
+    "startMs": 1220,
+    "endMs": 1340,
+    "timestampMs": 1280,
+    "confidence": 0.901
+  },
+  {
+    "text": " you",
+    "startMs": 1340,
+    "endMs": 1440,
+    "timestampMs": 1390,
+    "confidence": 0.996
+  },
+  {
+    "text": " could",
+    "startMs": 1440,
+    "endMs": 1580,
+    "timestampMs": 1510,
+    "confidence": 0.992
+  },
+  {
+    "text": " build",
+    "startMs": 1580,
+    "endMs": 1900,
+    "timestampMs": 1740,
+    "confidence": 0.995
+  },
+  {
+    "text": " an",
+    "startMs": 1900,
+    "endMs": 2040,
+    "timestampMs": 1970,
+    "confidence": 0.992
+  },
+  {
+    "text": " entire",
+    "startMs": 2040,
+    "endMs": 2340,
+    "timestampMs": 2190,
+    "confidence": 0.999
+  },
+  {
+    "text": " website",
+    "startMs": 2340,
+    "endMs": 2880,
+    "timestampMs": 2610,
+    "confidence": 0.981
+  },
+  {
+    "text": " without",
+    "startMs": 2880,
+    "endMs": 3300,
+    "timestampMs": 3090,
+    "confidence": 0.991
+  },
+  {
+    "text": " writing",
+    "startMs": 3300,
+    "endMs": 3880,
+    "timestampMs": 3590,
+    "confidence": 0.979
+  },
+  {
+    "text": " a",
+    "startMs": 3880,
+    "endMs": 4080,
+    "timestampMs": 3980,
+    "confidence": 0.997
+  },
+  {
+    "text": " single",
+    "startMs": 4080,
+    "endMs": 4380,
+    "timestampMs": 4230,
+    "confidence": 0.998
+  },
+  {
+    "text": " line",
+    "startMs": 4380,
+    "endMs": 4700,
+    "timestampMs": 4540,
+    "confidence": 0.995
+  },
+  {
+    "text": " of",
+    "startMs": 4700,
+    "endMs": 4800,
+    "timestampMs": 4750,
+    "confidence": 0.998
+  },
+  {
+    "text": " code?",
+    "startMs": 4800,
+    "endMs": 5060,
+    "timestampMs": 4930,
+    "confidence": 0.999
+  },
+  {
+    "text": " Meet",
+    "startMs": 5600,
+    "endMs": 5880,
+    "timestampMs": 5740,
+    "confidence": 0.972
+  },
+  {
+    "text": " Google",
+    "startMs": 5880,
+    "endMs": 6320,
+    "timestampMs": 6100,
+    "confidence": 0.951
+  },
+  {
+    "text": " Antigravity,",
+    "startMs": 6320,
+    "endMs": 7440,
+    "timestampMs": 6880,
+    "confidence": 0.856
+  },
+  {
+    "text": " an",
+    "startMs": 8020,
+    "endMs": 8100,
+    "timestampMs": 8050,
+    "confidence": 0.978
+  },
+  {
+    "text": " AI",
+    "startMs": 8080,
+    "endMs": 8360,
+    "timestampMs": 8220,
+    "confidence": 0.986
+  },
+  {
+    "text": "-powered",
+    "startMs": 8360,
+    "endMs": 8900,
+    "timestampMs": 8630,
+    "confidence": 0.764
+  },
+  {
+    "text": " development",
+    "startMs": 8900,
+    "endMs": 9220,
+    "timestampMs": 9060,
+    "confidence": 0.983
+  },
+  {
+    "text": " platform",
+    "startMs": 9220,
+    "endMs": 9700,
+    "timestampMs": 9460,
+    "confidence": 0.999
+  },
+  {
+    "text": " that's",
+    "startMs": 9700,
+    "endMs": 10340,
+    "timestampMs": 10020,
+    "confidence": 0.936
+  },
+  {
+    "text": " changing",
+    "startMs": 10340,
+    "endMs": 10640,
+    "timestampMs": 10490,
+    "confidence": 0.998
+  },
+  {
+    "text": " how",
+    "startMs": 10640,
+    "endMs": 11020,
+    "timestampMs": 10830,
+    "confidence": 0.998
+  },
+  {
+    "text": " developers",
+    "startMs": 11020,
+    "endMs": 11420,
+    "timestampMs": 11220,
+    "confidence": 0.997
+  },
+  {
+    "text": " build",
+    "startMs": 11420,
+    "endMs": 11880,
+    "timestampMs": 11650,
+    "confidence": 0.993
+  },
+  {
+    "text": " software.",
+    "startMs": 11880,
+    "endMs": 12320,
+    "timestampMs": 12100,
+    "confidence": 0.998
+  },
+  {
+    "text": " Just",
+    "startMs": 13100,
+    "endMs": 13280,
+    "timestampMs": 13190,
+    "confidence": 0.996
+  },
+  {
+    "text": " describe",
+    "startMs": 13280,
+    "endMs": 13500,
+    "timestampMs": 13390,
+    "confidence": 0.963
+  },
+  {
+    "text": " your",
+    "startMs": 13500,
+    "endMs": 13820,
+    "timestampMs": 13660,
+    "confidence": 0.998
+  },
+  {
+    "text": " idea,",
+    "startMs": 13820,
+    "endMs": 14160,
+    "timestampMs": 13990,
+    "confidence": 0.994
+  },
+  {
+    "text": " and",
+    "startMs": 14880,
+    "endMs": 14960,
+    "timestampMs": 14920,
+    "confidence": 0.992
+  },
+  {
+    "text": " its",
+    "startMs": 14960,
+    "endMs": 15060,
+    "timestampMs": 15010,
+    "confidence": 0.734
+  },
+  {
+    "text": " AI",
+    "startMs": 15060,
+    "endMs": 15460,
+    "timestampMs": 15260,
+    "confidence": 0.972
+  },
+  {
+    "text": " agents",
+    "startMs": 15460,
+    "endMs": 16120,
+    "timestampMs": 15790,
+    "confidence": 0.958
+  },
+  {
+    "text": " can",
+    "startMs": 16120,
+    "endMs": 16340,
+    "timestampMs": 16230,
+    "confidence": 0.999
+  },
+  {
+    "text": " plan",
+    "startMs": 16340,
+    "endMs": 16580,
+    "timestampMs": 16460,
+    "confidence": 0.99
+  },
+  {
+    "text": " tasks,",
+    "startMs": 16580,
+    "endMs": 17080,
+    "timestampMs": 16830,
+    "confidence": 0.997
+  },
+  {
+    "text": " write",
+    "startMs": 17600,
+    "endMs": 17760,
+    "timestampMs": 17680,
+    "confidence": 0.996
+  },
+  {
+    "text": " code,",
+    "startMs": 17760,
+    "endMs": 18080,
+    "timestampMs": 17920,
+    "confidence": 0.998
+  },
+  {
+    "text": " run",
+    "startMs": 18660,
+    "endMs": 18820,
+    "timestampMs": 18740,
+    "confidence": 0.999
+  },
+  {
+    "text": " tests,",
+    "startMs": 18820,
+    "endMs": 19180,
+    "timestampMs": 19000,
+    "confidence": 0.988
+  },
+  {
+    "text": " and",
+    "startMs": 19760,
+    "endMs": 19960,
+    "timestampMs": 19860,
+    "confidence": 0.997
+  },
+  {
+    "text": " even",
+    "startMs": 19960,
+    "endMs": 20180,
+    "timestampMs": 20070,
+    "confidence": 0.998
+  },
+  {
+    "text": " fix",
+    "startMs": 20180,
+    "endMs": 20440,
+    "timestampMs": 20310,
+    "confidence": 0.996
+  },
+  {
+    "text": " errors.",
+    "startMs": 20440,
+    "endMs": 20740,
+    "timestampMs": 20590,
+    "confidence": 0.934
+  },
+  {
+    "text": " This",
+    "startMs": 21460,
+    "endMs": 21620,
+    "timestampMs": 21540,
+    "confidence": 0.997
+  },
+  {
+    "text": " means",
+    "startMs": 21620,
+    "endMs": 21780,
+    "timestampMs": 21700,
+    "confidence": 0.999
+  },
+  {
+    "text": " developers",
+    "startMs": 21780,
+    "endMs": 22160,
+    "timestampMs": 21970,
+    "confidence": 0.996
+  },
+  {
+    "text": " can",
+    "startMs": 22160,
+    "endMs": 22540,
+    "timestampMs": 22350,
+    "confidence": 0.998
+  },
+  {
+    "text": " spend",
+    "startMs": 22540,
+    "endMs": 22800,
+    "timestampMs": 22670,
+    "confidence": 0.997
+  },
+  {
+    "text": " less",
+    "startMs": 22800,
+    "endMs": 23120,
+    "timestampMs": 22960,
+    "confidence": 0.999
+  },
+  {
+    "text": " time",
+    "startMs": 23120,
+    "endMs": 23460,
+    "timestampMs": 23290,
+    "confidence": 0.974
+  },
+  {
+    "text": " coding",
+    "startMs": 23460,
+    "endMs": 23780,
+    "timestampMs": 23620,
+    "confidence": 0.996
+  },
+  {
+    "text": " and",
+    "startMs": 23780,
+    "endMs": 24360,
+    "timestampMs": 24070,
+    "confidence": 0.903
+  },
+  {
+    "text": " more",
+    "startMs": 24360,
+    "endMs": 24620,
+    "timestampMs": 24490,
+    "confidence": 0.999
+  },
+  {
+    "text": " time",
+    "startMs": 24620,
+    "endMs": 24980,
+    "timestampMs": 24800,
+    "confidence": 1.0
+  },
+  {
+    "text": " bringing",
+    "startMs": 24980,
+    "endMs": 25300,
+    "timestampMs": 25140,
+    "confidence": 0.995
+  },
+  {
+    "text": " creative",
+    "startMs": 25300,
+    "endMs": 25740,
+    "timestampMs": 25520,
+    "confidence": 0.996
+  },
+  {
+    "text": " ideas",
+    "startMs": 25740,
+    "endMs": 26120,
+    "timestampMs": 25930,
+    "confidence": 0.999
+  },
+  {
+    "text": " to",
+    "startMs": 26120,
+    "endMs": 26420,
+    "timestampMs": 26270,
+    "confidence": 0.998
+  },
+  {
+    "text": " life.",
+    "startMs": 26420,
+    "endMs": 26640,
+    "timestampMs": 26530,
+    "confidence": 1.0
+  },
+  {
+    "text": " But",
+    "startMs": 26640,
+    "endMs": 27360,
+    "timestampMs": 27000,
+    "confidence": 0.774
+  },
+  {
+    "text": " here's",
+    "startMs": 27360,
+    "endMs": 27660,
+    "timestampMs": 27510,
+    "confidence": 0.906
+  },
+  {
+    "text": " the",
+    "startMs": 27660,
+    "endMs": 27780,
+    "timestampMs": 27720,
+    "confidence": 0.991
+  },
+  {
+    "text": " big",
+    "startMs": 27780,
+    "endMs": 28020,
+    "timestampMs": 27900,
+    "confidence": 0.979
+  },
+  {
+    "text": " question,",
+    "startMs": 28020,
+    "endMs": 28460,
+    "timestampMs": 28240,
+    "confidence": 0.998
+  },
+  {
+    "text": " is",
+    "startMs": 29160,
+    "endMs": 29300,
+    "timestampMs": 29230,
+    "confidence": 0.897
+  },
+  {
+    "text": " AI",
+    "startMs": 29300,
+    "endMs": 29720,
+    "timestampMs": 29510,
+    "confidence": 0.957
+  },
+  {
+    "text": " the",
+    "startMs": 29720,
+    "endMs": 30140,
+    "timestampMs": 29930,
+    "confidence": 0.984
+  },
+  {
+    "text": " future",
+    "startMs": 30140,
+    "endMs": 30380,
+    "timestampMs": 30260,
+    "confidence": 0.996
+  },
+  {
+    "text": " of",
+    "startMs": 30380,
+    "endMs": 30580,
+    "timestampMs": 30480,
+    "confidence": 0.973
+  },
+  {
+    "text": " programming?",
+    "startMs": 30580,
+    "endMs": 30920,
+    "timestampMs": 30750,
+    "confidence": 0.991
+  },
+  {
+    "text": " Let",
+    "startMs": 31620,
+    "endMs": 31700,
+    "timestampMs": 31630,
+    "confidence": 0.979
+  },
+  {
+    "text": " me",
+    "startMs": 31640,
+    "endMs": 31720,
+    "timestampMs": 31680,
+    "confidence": 0.998
+  },
+  {
+    "text": " know",
+    "startMs": 31720,
+    "endMs": 31840,
+    "timestampMs": 31780,
+    "confidence": 0.999
+  },
+  {
+    "text": " in",
+    "startMs": 31840,
+    "endMs": 31940,
+    "timestampMs": 31890,
+    "confidence": 0.993
+  },
+  {
+    "text": " the",
+    "startMs": 31940,
+    "endMs": 32020,
+    "timestampMs": 31970,
+    "confidence": 0.995
+  },
+  {
+    "text": " comments",
+    "startMs": 32000,
+    "endMs": 32300,
+    "timestampMs": 32150,
+    "confidence": 0.994
+  },
+  {
+    "text": " and",
+    "startMs": 32300,
+    "endMs": 32920,
+    "timestampMs": 32610,
+    "confidence": 0.793
+  },
+  {
+    "text": " follow",
+    "startMs": 32920,
+    "endMs": 33200,
+    "timestampMs": 33060,
+    "confidence": 0.997
+  },
+  {
+    "text": " for",
+    "startMs": 33200,
+    "endMs": 33440,
+    "timestampMs": 33320,
+    "confidence": 0.953
+  },
+  {
+    "text": " more",
+    "startMs": 33440,
+    "endMs": 33680,
+    "timestampMs": 33560,
+    "confidence": 0.999
+  },
+  {
+    "text": " AI",
+    "startMs": 33680,
+    "endMs": 34100,
+    "timestampMs": 33890,
+    "confidence": 0.976
+  },
+  {
+    "text": " updates.",
+    "startMs": 34100,
+    "endMs": 34620,
+    "timestampMs": 34360,
+    "confidence": 0.991
+  }
+]
