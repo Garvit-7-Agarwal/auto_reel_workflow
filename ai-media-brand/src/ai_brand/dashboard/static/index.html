@@ -205,6 +205,7 @@
     </section>
 
     <section id="tab-scripts" class="hidden">
+      <div id="cloud-render-banner"></div>
       <div id="scripts-list"></div>
     </section>
 
@@ -352,6 +353,14 @@
       document.getElementById("overview-stats").innerHTML = stats.map(
         ([k, v]) => `<div class="card"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`
       ).join("");
+
+      const banner = document.getElementById("cloud-render-banner");
+      const wfUrl = ov.github_workflow_url || "https://github.com/Garvit-7-Agarwal/auto_reel_workflow/actions";
+      if (ov.github_dispatch_configured) {
+        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:#ecfdf5; border-color:#a7f3d0;"><span style="font-size:14px; color:#065f46;"><strong>1-Click Cloud Render: Ready</strong> — Clicking <em>Render / Regenerate Reel</em> starts that exact script on GitHub Actions automatically.</span><a class="btn green" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open Actions ↗</a></div>`;
+      } else {
+        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:#fffbeb; border-color:#fde68a;"><span style="font-size:14px; color:#92400e;"><strong>1-Click Cloud Render Not Linked Yet:</strong> Add <code>GITHUB_TOKEN</code> (Actions: Read &amp; write) in Render → <em>Environment</em> to trigger renders directly from this page, or start a run on GitHub Actions.</span><a class="btn" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open GitHub Actions ↗</a></div>`;
+      }
     }
 
     function renderTopics(topics) {

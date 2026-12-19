@@ -23,6 +23,7 @@ def run_autonomous_cycle(
     db: Database,
     live_publish: bool = False,
     max_renders: int | None = None,
+    target_topic_key: str | None = None,
 ) -> dict[str, Any]:
     """Run one safe, idempotent pipeline cycle suitable for cron/cloud workers."""
     controls = db.get_system_controls()
@@ -85,10 +86,16 @@ def run_autonomous_cycle(
         report["errors"].append(err)
         db.add_log("scripts", err, level="ERROR")
 
-    # 4. Render videos for validated scripts without a rendered video
+    # 4. Render videos for validated scripts without a rendered video (prioritize target_topic_key if set)
     render_cap = max_renders if max_renders is not None else controls.daily_video_target
     rendered_records = []
-    for script in db.list_scripts(limit=25):
+    candidate_scripts = db.list_scripts(limit=25)
+    if target_topic_key:
+        target_key = target_topic_key.strip()
+        target_script = db.get_script(target_key)
+        if target_script is not None:
+            candidate_scripts = [target_script] + [s for s in candidate_scripts if s.topic_key != target_key]
+    for script in candidate_scripts:
         if len(rendered_records) >= render_cap:
             break
         if not script.validation.passed:

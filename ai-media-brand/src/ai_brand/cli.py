@@ -146,6 +146,7 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         db=db,
         live_publish=args.live,
         max_renders=args.max_renders,
+        target_topic_key=args.topic_key or None,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
     return 0
@@ -276,6 +277,7 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         db=db,
         live_publish=args.live,
         max_renders=args.max_renders,
+        target_topic_key=args.topic_key or None,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
     return 0
@@ -440,6 +442,7 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         db=db,
         live_publish=args.live,
         max_renders=args.max_renders,
+        target_topic_key=args.topic_key or None,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
     return 0
@@ -570,6 +573,7 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         db=db,
         live_publish=args.live,
         max_renders=args.max_renders,
+        target_topic_key=args.topic_key or None,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
     return 0
@@ -685,6 +689,7 @@ def main() -> int:
     p_cyc = sub.add_parser("run-cycle", help="Run one complete autonomous pipeline cycle")
     p_cyc.add_argument("--live", action="store_true", help="Publish scheduled Reels if auto_publish_enabled=true")
     p_cyc.add_argument("--max-renders", type=int, default=None, help="Limit MP4 renders in this cycle")
+    p_cyc.add_argument("--topic-key", default="", help="Optional specific script topic_key to prioritize rendering")
     p_cyc.set_defaults(func=cmd_run_cycle)
 
     p_chk = sub.add_parser("launch-check", help="Inspect Phase 10 cloud and Meta live-launch readiness")

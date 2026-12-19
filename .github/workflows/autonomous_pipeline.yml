@@ -14,6 +14,10 @@ on:
         description: "Set true only after Phase 10 approval to publish live Reels"
         required: false
         default: "false"
+      topic_key:
+        description: "Optional specific script topic_key to render first"
+        required: false
+        default: ""
 
 jobs:
   run-pipeline:
@@ -71,8 +75,12 @@ jobs:
           AUTO_PUBLISH_ENABLED: ${{ secrets.AUTO_PUBLISH_ENABLED }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |
+          EXTRA_ARGS=""
+          if [ -n "${{ github.event.inputs.topic_key }}" ]; then
+            EXTRA_ARGS="--topic-key ${{ github.event.inputs.topic_key }}"
+          fi
           if [ "${{ github.event.inputs.live_publish }}" = "true" ] || [ "${{ secrets.AUTO_PUBLISH_ENABLED }}" = "true" ]; then
-            uv run ai-brand run-cycle --live --max-renders 2
+            uv run ai-brand run-cycle --live --max-renders 2 $EXTRA_ARGS
           else
-            uv run ai-brand run-cycle --max-renders 2
+            uv run ai-brand run-cycle --max-renders 2 $EXTRA_ARGS
           fi

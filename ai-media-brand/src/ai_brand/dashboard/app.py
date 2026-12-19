@@ -120,6 +120,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "meta_configured": bool(
                 settings.meta_access_token.strip() and settings.meta_ig_user_id.strip()
             ),
+            "github_dispatch_configured": bool(settings.github_token.strip()),
+            "github_workflow_url": (
+                f"https://github.com/{settings.github_repo}/actions/workflows/{settings.github_workflow_file}"
+            ),
             "cost_summary": {
                 "estimated_monthly_usd": 0.0,
                 "voice_engine": f"{settings.tts_engine} ($0)",
@@ -374,48 +378,53 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if topic is None or script is None:
             raise HTTPException(status_code=404, detail="Topic or script not found.")
         existing_v = db.get_video(topic_key)
-        if existing_v and existing_v.status in (VideoStatus.QA_FAILED, VideoStatus.REJECTED):
-            db.delete_video(topic_key)
         remotion_dir = settings.project_root.parent / "remotion-studio"
         if not remotion_dir.exists() or shutil.which("npx") is None:
             token = settings.github_token.strip()
-            if token:
-                gh_url = (
-                    f"https://api.github.com/repos/{settings.github_repo}"
-                    f"/actions/workflows/{settings.github_workflow_file}/dispatches"
+            if not token:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cloud Dashboard is web-only (no Remotion/FFmpeg). Add GITHUB_TOKEN in Render Environment for 1-click rendering, or open GitHub Actions '24/7 Autonomous AI Media Brand Cycle'.",
                 )
-                try:
-                    resp = httpx.post(
-                        gh_url,
-                        headers={
-                            "Authorization": f"Bearer {token}",
-                            "Accept": "application/vnd.github+json",
-                        },
-                        json={
-                            "ref": "main",
-                            "inputs": {"live_publish": "true" if ctrl.auto_publish_enabled else "false"},
-                        },
-                        timeout=12.0,
-                    )
-                    if resp.status_code in (200, 201, 204):
-                        db.add_log("video", f"Dispatched cloud render via GitHub Actions for {topic_key}.")
-                        return {
-                            "status": "dispatched_to_github_actions",
-                            "topic_key": topic_key,
-                            "message": "Cloud render started on GitHub Actions! Refresh Reels & Approvals in ~3-5 minutes.",
-                        }
-                    raise HTTPException(
-                        status_code=502,
-                        detail=f"GitHub Actions dispatch failed (HTTP {resp.status_code}). Check GITHUB_TOKEN permissions.",
-                    )
-                except HTTPException:
-                    raise
-                except Exception as exc:
-                    raise HTTPException(status_code=502, detail=f"GitHub Actions dispatch error: {exc}")
-            raise HTTPException(
-                status_code=400,
-                detail="Cloud Dashboard is web-only (no Remotion/FFmpeg). Add GITHUB_TOKEN in Render for 1-click rendering, or run GitHub Actions '24/7 Autonomous AI Media Brand Cycle'.",
+            if existing_v and existing_v.status in (VideoStatus.QA_FAILED, VideoStatus.REJECTED):
+                db.delete_video(topic_key)
+            gh_url = (
+                f"https://api.github.com/repos/{settings.github_repo}"
+                f"/actions/workflows/{settings.github_workflow_file}/dispatches"
             )
+            try:
+                resp = httpx.post(
+                    gh_url,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/vnd.github+json",
+                    },
+                    json={
+                        "ref": "main",
+                        "inputs": {
+                            "live_publish": "true" if ctrl.auto_publish_enabled else "false",
+                            "topic_key": topic_key,
+                        },
+                    },
+                    timeout=12.0,
+                )
+                if resp.status_code in (200, 201, 204):
+                    db.add_log("video", f"Dispatched cloud render via GitHub Actions for {topic_key}.")
+                    return {
+                        "status": "dispatched_to_github_actions",
+                        "topic_key": topic_key,
+                        "message": "Cloud render queued on GitHub Actions! Refresh Reels & Approvals in ~3-5 minutes.",
+                    }
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"GitHub Actions dispatch failed (HTTP {resp.status_code}). Check GITHUB_TOKEN permissions (Actions: Read and write).",
+                )
+            except HTTPException:
+                raise
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail=f"GitHub Actions dispatch error: {exc}")
+        if existing_v and existing_v.status in (VideoStatus.QA_FAILED, VideoStatus.REJECTED):
+            db.delete_video(topic_key)
         try:
             rec = produce_video_for_topic(settings=settings, db=db, topic=topic, script=script)
         except Exception as exc:

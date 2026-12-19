@@ -197,6 +197,23 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     assert r_due.status_code == 200
     assert r_due.json()["skipped"] == "auto_publish_disabled"
 
+    # Verify GitHub Actions workflow_dispatch sends topic_key when github_token is configured
+    import httpx
+    from unittest.mock import patch
+
+    sent_payloads = []
+    def _fake_post(url, headers=None, json=None, timeout=12.0):
+        sent_payloads.append((url, json))
+        return httpx.Response(204)
+
+    settings.github_token = "ghp_test_token"
+    with patch("ai_brand.dashboard.app.httpx.post", side_effect=_fake_post):
+        r_disp = client.post(f"/api/actions/produce-video/{key}")
+    assert r_disp.status_code == 200
+    assert r_disp.json()["status"] == "dispatched_to_github_actions"
+    assert sent_payloads[0][1]["inputs"]["topic_key"] == key
+    settings.github_token = ""
+
     r_logs = client.get("/api/logs")
     assert r_logs.status_code == 200
     assert len(r_logs.json()) >= 2
