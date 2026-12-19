@@ -327,6 +327,8 @@ def test_new_themes_tactile_assets_and_interactive_manifest() -> None:
     from ai_brand.video.style_planner import _extract_diagram_nodes
     nodes_dec = _extract_diagram_nodes("10.8% AUC Gain in recent tests", "RAD-TFM Paper")
     assert "10.8% AUC Gain" in nodes_dec
+    nodes_contr = _extract_diagram_nodes("Whether it's fast or not", "Speed Test")
+    assert any("It's" in n for n in nodes_contr)
 
 
 def test_retention_qa_gating_contact_sheet_and_single_repair(tmp_path: Path) -> None:

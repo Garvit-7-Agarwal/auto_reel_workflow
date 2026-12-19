@@ -9,6 +9,40 @@ from pathlib import Path
 from typing import Any
 
 
+def _master_final_audio(
+    mp4_path: Path,
+    target_lufs: float = -16.0,
+    target_tp: float = -2.0,
+) -> None:
+    """Normalize final mixed MP4 audio to -16 LUFS and <= -2 dBTP without re-encoding video."""
+    tmp = mp4_path.with_name(mp4_path.stem + "_mastered.mp4")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(mp4_path),
+            "-c:v",
+            "copy",
+            "-af",
+            f"loudnorm=I={target_lufs:.1f}:TP={target_tp:.1f}:LRA=11",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            "48000",
+            "-movflags",
+            "+faststart",
+            str(tmp),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    tmp.replace(mp4_path)
+
+
 def render_with_remotion(
     remotion_dir: Path,
     topic_key: str,
@@ -47,6 +81,7 @@ def render_with_remotion(
             subprocess.run([*cmd_base, "--concurrency=3"], cwd=str(remotion_dir), check=True)
         except subprocess.CalledProcessError:
             subprocess.run([*cmd_base, "--concurrency=2"], cwd=str(remotion_dir), check=True)
+        _master_final_audio(out_mp4)
         return out_mp4
     finally:
         if cleanup_public_job and public_job_dir.exists():

@@ -173,7 +173,7 @@ def _extract_diagram_nodes(text: str, fallback_title: str) -> list[str]:
     nodes: list[str] = []
     for p in parts:
         p_clean = filler_opener.sub("", p).strip()
-        words = [w for w in re.findall(r"[A-Za-z0-9.+/%-]+", p_clean) if w.lower() not in {"a", "an", "the"}]
+        words = [w for w in re.findall(r"[A-Za-z0-9'.+/%-]+", p_clean) if w.lower() not in {"a", "an", "the"}]
         if not words:
             continue
         words = words[:3]
@@ -182,7 +182,7 @@ def _extract_diagram_nodes(text: str, fallback_title: str) -> list[str]:
         if len(words) == 1 and words[0].lower() in {"skydive", "it", "this"}:
             continue
         formatted = [
-            w if re.match(r"^\d", w) else acronyms.get(w.lower(), w.title())
+            w if re.match(r"^\d", w) else acronyms.get(w.lower(), re.sub(r"'([A-Z])\b", lambda m: "'" + m.group(1).lower(), w.title()))
             for w in words
         ]
         label = " ".join(formatted)
