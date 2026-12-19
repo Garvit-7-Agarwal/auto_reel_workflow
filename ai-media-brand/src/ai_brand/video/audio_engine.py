@@ -81,12 +81,10 @@ def _measure_mp3_lufs(media_path: Path) -> float | None:
     return None
 
 
-def _normalize_voice_gain(mp3_path: Path, target_lufs: float = -16.5) -> None:
-    """Apply pure linear dB gain so different TTS voices stay within strict -18..-14 LUFS."""
+def _normalize_voice_gain(mp3_path: Path, target_lufs: float = -17.2) -> None:
+    """Apply linear dB gain plus a brickwall peak limiter so mixed MP4s stay within -18..-14 LUFS and <= -1.0 dBTP."""
     lufs = _measure_mp3_lufs(mp3_path)
-    if lufs is None or abs(lufs - target_lufs) <= 0.8:
-        return
-    gain_db = max(-8.0, min(8.0, target_lufs - lufs))
+    gain_db = 0.0 if lufs is None else max(-8.0, min(8.0, target_lufs - lufs))
     tmp = mp3_path.with_name(mp3_path.stem + "_gain.mp3")
     subprocess.run(
         [
@@ -95,7 +93,7 @@ def _normalize_voice_gain(mp3_path: Path, target_lufs: float = -16.5) -> None:
             "-i",
             str(mp3_path),
             "-af",
-            f"volume={gain_db:.2f}dB",
+            f"volume={gain_db:.2f}dB,alimiter=limit=0.75:attack=5:release=50",
             "-ar",
             "48000",
             "-c:a",
