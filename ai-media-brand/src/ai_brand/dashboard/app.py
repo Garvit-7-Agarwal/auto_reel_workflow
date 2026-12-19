@@ -287,11 +287,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def api_reject(
         topic_key: str,
         _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
         db: Database = Depends(_get_db),
     ) -> dict:
         try:
             rec = reject_video(db, topic_key)
-            db.add_log("publishing", f"Rejected video {rec.topic_key}.")
+            if settings.storage_configured:
+                try:
+                    CloudStorageClient(settings).delete_reel_mp4(rec.topic_key)
+                except Exception:
+                    pass
+            db.delete_video(rec.topic_key)
+            db.add_log("publishing", f"Rejected & removed video {rec.topic_key}.")
             return rec.model_dump(mode="json")
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))

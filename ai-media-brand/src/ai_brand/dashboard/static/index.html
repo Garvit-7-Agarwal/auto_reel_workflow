@@ -415,11 +415,12 @@
 
     function renderVideos(videos) {
       const root = document.getElementById("videos-grid");
-      if (!videos.length) {
-        root.innerHTML = `<div class="card">No Reels rendered yet. Trigger "24/7 Autonomous AI Media Brand Cycle" on GitHub Actions to generate new Reels.</div>`;
+      const visible = (videos || []).filter(v => v.status !== "qa_failed" && v.status !== "rejected");
+      if (!visible.length) {
+        root.innerHTML = `<div class="card">No Reels ready or published yet. Trigger "24/7 Autonomous AI Media Brand Cycle" on GitHub Actions to generate new Reels.</div>`;
         return;
       }
-      root.innerHTML = videos.map(v => {
+      root.innerHTML = visible.map(v => {
         const qa = v.qa || {};
         const techOk = qa.technical_passed !== false && qa.passed !== false;
         const ret = qa.retention_report;
