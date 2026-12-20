@@ -7,7 +7,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, status
 import httpx
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -521,21 +521,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         db.add_log("analytics", f"Collected {len(recs)} Insights snapshot(s) from Dashboard.")
         return {"collected": len(recs)}
 
-    @app.post("/api/actions/publish-due")
-    def action_publish_due(
-        _auth: None = Depends(_require_auth),
-        settings: Settings = Depends(_get_settings),
-        db: Database = Depends(_get_db),
-    ) -> dict:
-        ctrl = db.get_system_controls()
-        if ctrl.paused:
-            return {"published": 0, "skipped": "paused"}
-        if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
-            return {"published": 0, "skipped": "auto_publish_disabled"}
+    def _run_publish_due_job(settings: Settings, db: Database) -> None:
         settings.auto_publish_enabled = True
         now_ist = datetime.now(IST)
-        published_keys: list[str] = []
-        errors: list[str] = []
         for pub in db.list_publications(limit=25):
             if pub.status != PublicationStatus.SCHEDULED or not pub.scheduled_for_ist:
                 continue
@@ -551,12 +539,27 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                         public_video_url=url,
                         live=True,
                     )
-                    published_keys.append(rec.topic_key)
                     db.add_log("publishing", f"Cron published due Reel {rec.topic_key}: {rec.permalink}")
                 except Exception as exc:
-                    errors.append(f"{pub.topic_key}: {exc}")
                     db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
-        insights_n = len(collect_insights_for_published(settings, db))
-        return {"published": len(published_keys), "published_keys": published_keys, "insights_collected": insights_n, "errors": errors}
+        try:
+            collect_insights_for_published(settings, db)
+        except Exception as exc:
+            db.add_log("analytics", f"Cron Insights refresh skipped: {exc}", level="WARNING")
+
+    @app.post("/api/actions/publish-due")
+    def action_publish_due(
+        background_tasks: BackgroundTasks,
+        _auth: None = Depends(_require_auth),
+        settings: Settings = Depends(_get_settings),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        ctrl = db.get_system_controls()
+        if ctrl.paused:
+            return {"published": 0, "skipped": "paused"}
+        if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
+            return {"published": 0, "skipped": "auto_publish_disabled"}
+        background_tasks.add_task(_run_publish_due_job, settings, db)
+        return {"status": "accepted"}
 
     return app
