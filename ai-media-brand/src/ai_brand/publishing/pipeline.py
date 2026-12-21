@@ -231,6 +231,41 @@ def publish_reel(
         raise
 
 
+def publish_due_reels(settings: Settings, db: Database) -> dict[str, object]:
+    """Publish all scheduled Reels whose IST slot is due when auto-publishing is active."""
+    ctrl = db.get_system_controls()
+    if ctrl.paused:
+        return {"published": 0, "skipped": "paused", "published_keys": [], "errors": []}
+    if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
+        return {"published": 0, "skipped": "auto_publish_disabled", "published_keys": [], "errors": []}
+
+    settings.auto_publish_enabled = True
+    now_ist = datetime.now(IST)
+    published_keys: list[str] = []
+    errors: list[str] = []
+    for pub in db.list_publications(limit=25):
+        if pub.status != PublicationStatus.SCHEDULED or not pub.scheduled_for_ist:
+            continue
+        if pub.scheduled_for_ist.astimezone(IST) <= now_ist:
+            url = pub.public_video_url
+            if not url.startswith("https://") and settings.s3_public_base_url.strip():
+                url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
+            try:
+                rec = publish_reel(
+                    settings=settings,
+                    db=db,
+                    topic_key_prefix=pub.topic_key,
+                    public_video_url=url,
+                    live=True,
+                )
+                published_keys.append(rec.topic_key)
+                db.add_log("publishing", f"Cron published due Reel {rec.topic_key}: {rec.permalink}")
+            except Exception as exc:
+                errors.append(f"{pub.topic_key}: {exc}")
+                db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
+    return {"published": len(published_keys), "published_keys": published_keys, "errors": errors}
+
+
 def _find_video_by_prefix(db: Database, prefix: str) -> VideoBuildRecord:
     exact = db.get_video(prefix)
     if exact is not None:

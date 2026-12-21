@@ -18,6 +18,7 @@ from ai_brand.models import TopicStatus
 from ai_brand.orchestrator import get_launch_readiness, run_autonomous_cycle
 from ai_brand.publishing.pipeline import (
     approve_video,
+    publish_due_reels,
     publish_reel,
     reject_video,
     schedule_approved_videos,
@@ -152,6 +153,15 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish_due(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    res = publish_due_reels(settings, db)
+    insights = collect_insights_for_published(settings, db)
+    console.print(f"[bold green]Publish-due result:[/bold green] {res} | insights={len(insights)}")
+    return 0
+
+
 def cmd_launch_check(_args: argparse.Namespace) -> int:
     settings = get_settings()
     db = Database.from_settings(settings)
@@ -280,6 +290,15 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
         target_topic_key=args.topic_key or None,
     )
     console.print("[bold green]Cycle report:[/bold green]", report)
+    return 0
+
+
+def cmd_publish_due(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    res = publish_due_reels(settings, db)
+    insights = collect_insights_for_published(settings, db)
+    console.print(f"[bold green]Publish-due result:[/bold green] {res} | insights={len(insights)}")
     return 0
 
 
@@ -448,6 +467,15 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish_due(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    res = publish_due_reels(settings, db)
+    insights = collect_insights_for_published(settings, db)
+    console.print(f"[bold green]Publish-due result:[/bold green] {res} | insights={len(insights)}")
+    return 0
+
+
 def cmd_launch_check(_args: argparse.Namespace) -> int:
     settings = get_settings()
     db = Database.from_settings(settings)
@@ -579,6 +607,15 @@ def cmd_run_cycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish_due(_args: argparse.Namespace) -> int:
+    settings = get_settings()
+    db = Database.from_settings(settings)
+    res = publish_due_reels(settings, db)
+    insights = collect_insights_for_published(settings, db)
+    console.print(f"[bold green]Publish-due result:[/bold green] {res} | insights={len(insights)}")
+    return 0
+
+
 def cmd_launch_check(_args: argparse.Namespace) -> int:
     settings = get_settings()
     db = Database.from_settings(settings)
@@ -694,6 +731,9 @@ def main() -> int:
 
     p_chk = sub.add_parser("launch-check", help="Inspect Phase 10 cloud and Meta live-launch readiness")
     p_chk.set_defaults(func=cmd_launch_check)
+
+    p_due = sub.add_parser("publish-due", help="Publish any scheduled Reels whose IST slot is due")
+    p_due.set_defaults(func=cmd_publish_due)
 
     args = parser.parse_args()
     return args.func(args)

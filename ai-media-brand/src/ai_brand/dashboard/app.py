@@ -21,6 +21,7 @@ from ai_brand.db import Database
 from ai_brand.models import PublicationStatus, TopicStatus, VideoStatus
 from ai_brand.publishing.pipeline import (
     approve_video,
+    publish_due_reels,
     publish_reel,
     reject_video,
     schedule_approved_videos,
@@ -522,26 +523,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return {"collected": len(recs)}
 
     def _run_publish_due_job(settings: Settings, db: Database) -> None:
-        settings.auto_publish_enabled = True
-        now_ist = datetime.now(IST)
-        for pub in db.list_publications(limit=25):
-            if pub.status != PublicationStatus.SCHEDULED or not pub.scheduled_for_ist:
-                continue
-            if pub.scheduled_for_ist.astimezone(IST) <= now_ist:
-                url = pub.public_video_url
-                if not url.startswith("https://") and settings.s3_public_base_url.strip():
-                    url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
-                try:
-                    rec = publish_reel(
-                        settings=settings,
-                        db=db,
-                        topic_key_prefix=pub.topic_key,
-                        public_video_url=url,
-                        live=True,
-                    )
-                    db.add_log("publishing", f"Cron published due Reel {rec.topic_key}: {rec.permalink}")
-                except Exception as exc:
-                    db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
+        publish_due_reels(settings, db)
         try:
             collect_insights_for_published(settings, db)
         except Exception as exc:
@@ -553,13 +535,16 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         _auth: None = Depends(_require_auth),
         settings: Settings = Depends(_get_settings),
         db: Database = Depends(_get_db),
-    ) -> dict:
+    ) -> Response:
         ctrl = db.get_system_controls()
         if ctrl.paused:
-            return {"published": 0, "skipped": "paused"}
+            body = b'{"published":0,"skipped":"paused"}'
+            return Response(content=body, media_type="application/json", headers={"Content-Length": str(len(body))})
         if not (settings.auto_publish_enabled or ctrl.auto_publish_enabled):
-            return {"published": 0, "skipped": "auto_publish_disabled"}
+            body = b'{"published":0,"skipped":"auto_publish_disabled"}'
+            return Response(content=body, media_type="application/json", headers={"Content-Length": str(len(body))})
         background_tasks.add_task(_run_publish_due_job, settings, db)
-        return {"status": "accepted"}
+        body = b'{"status":"accepted"}'
+        return Response(content=body, media_type="application/json", headers={"Content-Length": str(len(body))})
 
     return app
