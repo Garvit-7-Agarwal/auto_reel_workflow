@@ -90,17 +90,19 @@ def _build_phrases_from_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, A
             cur_t = ge
             text = " ".join(g)
             w_timings = _weight_words(g, gs, ge)
+            en_text = (ch.get("english") or text).strip()
+            en_words = _weight_words(en_text.split(), gs, ge)
             phrases.append(
                 {
                     "id": f"{ch['id']}_p{gi + 1}",
                     "chunk_id": ch["id"],
                     "hinglish": text,
-                    "english": text,
+                    "english": en_text,
                     "keywords": ch.get("keywords", []),
                     "start_s": gs,
                     "end_s": ge,
                     "words": w_timings,
-                    "en_words": w_timings,
+                    "en_words": en_words,
                 }
             )
     return phrases
@@ -166,8 +168,30 @@ def build_autopilot_manifest_and_audio(
     vdir = work_dir / "autopilot_voice"
     vdir.mkdir(parents=True, exist_ok=True)
 
-    voice_name = script.payload.voice_name or os.environ.get("AUTOPILOT_VOICE", AUTOPILOT_VOICE)
-    sentences = _split_sentences(script.payload.narration)
+    bilingual_lines = getattr(script.payload, "bilingual_lines", None) or []
+    use_bilingual = len(bilingual_lines) >= 4
+    voice_name = (
+        AUTOPILOT_VOICE
+        if use_bilingual
+        else (script.payload.voice_name or os.environ.get("AUTOPILOT_VOICE", AUTOPILOT_VOICE))
+    )
+    if use_bilingual:
+        spoken_items = [
+            {
+                "tts": bl.tts_hindi.strip(),
+                "caption": bl.hinglish.strip(),
+                "english": bl.english.strip(),
+                "keywords": list(bl.keywords) or _pick_keywords(bl.hinglish),
+            }
+            for bl in bilingual_lines
+            if bl.tts_hindi.strip() and bl.hinglish.strip()
+        ]
+    else:
+        sentences = _split_sentences(script.payload.narration)
+        spoken_items = [
+            {"tts": s, "caption": s, "english": s, "keywords": _pick_keywords(s)}
+            for s in sentences
+        ]
 
     # 1. Per-sentence TTS + internal silence compression + snappy pacing
     gap_mono = vdir / "gap60ms_mono.wav"
@@ -179,11 +203,11 @@ def build_autopilot_manifest_and_audio(
     chunks: list[dict[str, Any]] = []
     wav_clips: list[Path] = []
     t = 0.0
-    for idx, sent in enumerate(sentences):
+    for idx, item in enumerate(spoken_items):
         cid = f"c{idx + 1}"
         mp3 = vdir / f"{cid}.mp3"
         if not (mp3.exists() and mp3.stat().st_size > 800):
-            asyncio.run(_synth_tts_with_retry(sent, voice_name, mp3))
+            asyncio.run(_synth_tts_with_retry(item["tts"], voice_name, mp3))
             asyncio.run(asyncio.sleep(0.35))
         wp = vdir / f"{cid}.wav"
         subprocess.run(
@@ -202,9 +226,10 @@ def build_autopilot_manifest_and_audio(
         chunks.append(
             {
                 "id": cid,
-                "tts": sent,
-                "caption": sent,
-                "keywords": _pick_keywords(sent),
+                "tts": item["tts"],
+                "caption": item["caption"],
+                "english": item["english"],
+                "keywords": item["keywords"],
                 "start_s": round(t, 3),
                 "end_s": round(t + dur, 3),
             }

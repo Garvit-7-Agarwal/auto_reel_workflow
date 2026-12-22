@@ -15,6 +15,11 @@ from pydantic import BaseModel
 
 from ai_brand.analytics.insights_client import collect_insights_for_published
 from ai_brand.analytics.optimizer import compute_strategy_summary
+from ai_brand.analytics.strategy_engine import (
+    build_content_calendar,
+    compute_ai_strategy,
+    save_manual_priorities,
+)
 from ai_brand.cloud.storage import CloudStorageClient
 from ai_brand.config import Settings, get_settings
 from ai_brand.db import Database
@@ -50,6 +55,10 @@ class ScriptEditRequest(BaseModel):
     narration: str
     instagram_caption: str
     hashtags: list[str]
+
+
+class PrioritiesUpdateRequest(BaseModel):
+    weights: dict[str, float]
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -91,6 +100,29 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/strategy")
+    def get_strategy(
+        _auth: None = Depends(_require_auth),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        return compute_ai_strategy(db)
+
+    @app.post("/api/strategy/priorities")
+    def update_strategy_priorities(
+        body: PrioritiesUpdateRequest,
+        _auth: None = Depends(_require_auth),
+        db: Database = Depends(_get_db),
+    ) -> dict:
+        updated = save_manual_priorities(db, body.weights)
+        return {"status": "saved", "weights": updated, "strategy": compute_ai_strategy(db)}
+
+    @app.get("/api/calendar")
+    def get_calendar(
+        _auth: None = Depends(_require_auth),
+        db: Database = Depends(_get_db),
+    ) -> list[dict]:
+        return build_content_calendar(db)
 
     @app.get("/api/overview")
     def overview(

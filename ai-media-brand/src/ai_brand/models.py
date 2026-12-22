@@ -155,6 +155,15 @@ class StoryboardScene(BaseModel):
     visual_mood: str = "clean"
 
 
+class BilingualLine(BaseModel):
+    """One synchronized bilingual narration + caption beat for AutopilotReel."""
+
+    tts_hindi: str
+    hinglish: str
+    english: str
+    keywords: list[str] = Field(default_factory=list)
+
+
 class GeneratedScriptPayload(BaseModel):
     """Structured output returned by Gemini for a single Reel."""
 
@@ -167,6 +176,7 @@ class GeneratedScriptPayload(BaseModel):
     narrative_structure: NarrativeStructure = NarrativeStructure.CURIOSITY_EXPLAINER
     storyboard: list[StoryboardScene]
     subtitle_phrases: list[str]
+    bilingual_lines: list[BilingualLine] = Field(default_factory=list)
     instagram_caption: str
     hashtags: list[str]
     source_references: list[str]

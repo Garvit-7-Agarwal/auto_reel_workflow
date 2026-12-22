@@ -77,6 +77,11 @@ STRICT GROUNDING & RETENTION RULES:
    - If comparing naive vs optimal, set comparison_pair (2 short labels); if showing a verified metric/complexity (e.g. "O(log n)", "4 reads", "80%"), put it concisely in hero_metric.
 10. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving clean negative space. Zero HUD clutter or '//' separators.
 11. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
+12. Populate `bilingual_lines` (10-16 crisp short beats covering the full narration) where each item has:
+    - `tts_hindi`: natural spoken Hindi in Devanagari with English technical terms kept in Latin (for edge-tts `hi-IN-MadhurNeural`).
+    - `hinglish`: verbatim Roman Hinglish primary caption (<=6 words per beat, matching spoken audio 1:1).
+    - `english`: complete, accurate English translation of that exact beat.
+    - `keywords`: 1-3 key English technical terms in `hinglish` to highlight in mint.
 """
 
 

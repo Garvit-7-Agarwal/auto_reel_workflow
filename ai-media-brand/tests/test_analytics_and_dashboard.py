@@ -136,7 +136,7 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
 
     r_home = client.get("/")
     assert r_home.status_code == 200
-    assert "AI Media Brand" in r_home.text
+    assert "IT Placement AI" in r_home.text
 
     r_ov = client.get("/api/overview")
     assert r_ov.status_code == 200
@@ -178,6 +178,24 @@ def test_dashboard_overview_controls_scripts_and_video_streaming(tmp_path: Path)
     assert r_app.status_code == 200
     assert r_app.json()["status"] == "approved"
     assert r_app.json()["scheduled_for_ist"] is not None
+
+    r_strat = client.get("/api/strategy")
+    assert r_strat.status_code == 200
+    strat = r_strat.json()
+    assert len(strat["categories"]) == 6
+    assert strat["weekly_target"] == 28
+
+    r_prio = client.post(
+        "/api/strategy/priorities",
+        json={"weights": {"dsa_coding": 2.4, "system_design": 1.8}},
+    )
+    assert r_prio.status_code == 200
+    assert r_prio.json()["weights"]["dsa_coding"] == 2.4
+    assert r_prio.json()["strategy"]["manual_priorities"]["system_design"] == 1.8
+
+    r_cal = client.get("/api/calendar")
+    assert r_cal.status_code == 200
+    assert len(r_cal.json()) >= 1
 
     r_pubs = client.get("/api/publications")
     assert r_pubs.status_code == 200

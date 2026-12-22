@@ -182,11 +182,13 @@
   </header>
 
   <nav>
-    <button class="tab-btn active" onclick="showTab('overview', this)">Overview & Controls</button>
+    <button class="tab-btn active" onclick="showTab('overview', this)">Overview</button>
+    <button class="tab-btn" onclick="showTab('strategy', this)">AI Strategy Center</button>
+    <button class="tab-btn" onclick="showTab('calendar', this)">Content Calendar</button>
     <button class="tab-btn" onclick="showTab('topics', this)">Topics Queue</button>
-    <button class="tab-btn" onclick="showTab('scripts', this)">Scripts & Editor</button>
+    <button class="tab-btn" onclick="showTab('scripts', this)">Scripts</button>
     <button class="tab-btn" onclick="showTab('videos', this)">Reels & Approvals</button>
-    <button class="tab-btn" onclick="showTab('publishing', this)">Schedule & Publishing</button>
+    <button class="tab-btn" onclick="showTab('publishing', this)">Schedule</button>
     <button class="tab-btn" onclick="showTab('analytics', this)">Analytics</button>
     <button class="tab-btn" onclick="showTab('logs', this)">Logs</button>
   </nav>
@@ -216,6 +218,42 @@
           <button class="btn secondary" onclick="runAction('/api/actions/generate-scripts?limit=1', 'Generating 1 script...', this)">2. Generate Next Script</button>
           <button class="btn secondary" onclick="runAction('/api/actions/schedule', 'Scheduling approved Reels in IST...', this)">3. Schedule Approved Reels</button>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-strategy" class="hidden">
+      <div class="row" style="justify-content:space-between; margin-bottom:14px">
+        <div>
+          <h2 style="margin:0; font-size:20px">AI Strategy Center</h2>
+          <div id="strategy-subtitle" style="font-size:13px; color:var(--muted)">Loading real category performance & dynamic allocation...</div>
+        </div>
+        <button class="btn" onclick="savePriorities(this)">Save Category Priorities</button>
+      </div>
+      <div class="grid" id="strategy-kpis"></div>
+      <div class="card" id="strategy-reasoning"></div>
+      <div class="card">
+        <h3 style="margin-top:0">Category Performance & Dynamic Allocation</h3>
+        <table>
+          <thead><tr><th>Category</th><th>Reels (Pub / Tracked)</th><th>Views & Eng %</th><th>Avg Watch</th><th>Recommended Share</th><th>Manual Priority</th></tr></thead>
+          <tbody id="strategy-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Recommended Next Topics</h3>
+        <table>
+          <thead><tr><th>Score</th><th>Category</th><th>Topic</th><th>Evidence</th></tr></thead>
+          <tbody id="strategy-next-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-calendar" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Content Calendar</h3>
+        <table>
+          <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Status</th><th>Duration</th><th>Link / Note</th></tr></thead>
+          <tbody id="calendar-tbody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -330,8 +368,10 @@
 
     async function refreshAll(btn = null) {
       return withButtonLock(btn, "Refreshing...", async () => {
-        const [ov, topics, scripts, videos, pubs, analytics, logs] = await Promise.all([
+        const [ov, strategy, calendar, topics, scripts, videos, pubs, analytics, logs] = await Promise.all([
           api("/api/overview"),
+          api("/api/strategy"),
+          api("/api/calendar"),
           api("/api/topics?limit=30"),
           api("/api/scripts"),
           api("/api/videos"),
@@ -340,6 +380,8 @@
           api("/api/logs"),
         ]);
         renderOverview(ov);
+        renderStrategy(strategy);
+        renderCalendar(calendar);
         renderTopics(topics);
         renderScripts(scripts);
         renderVideos(videos);
@@ -347,6 +389,91 @@
         renderAnalytics(analytics);
         renderLogs(logs);
       });
+    }
+
+    function renderStrategy(st) {
+      if (!st || !st.categories) return;
+      document.getElementById("strategy-subtitle").textContent =
+        `Target: ${st.daily_target}/day (${st.weekly_target}/week) · Balanced exploration across all 6 IT placement categories`;
+      const legacy = st.legacy_summary || { tracked_reels: 0, views: 0 };
+      const kpis = [
+        ["Top Priority", st.best_category || "—"],
+        ["Weekly Allocation", `${st.weekly_target} Reels`],
+        ["Legacy AI Reels", `${legacy.tracked_reels} tracked`],
+        ["Legacy Views", `${legacy.views.toLocaleString()}`],
+      ];
+      document.getElementById("strategy-kpis").innerHTML = kpis.map(
+        ([k, v]) => `<div class="card"><div class="stat-label">${k}</div><div class="stat-value" style="font-size:22px">${escapeHtml(String(v))}</div></div>`
+      ).join("");
+
+      document.getElementById("strategy-reasoning").innerHTML = `
+        <h3 style="margin-top:0">Why the AI Is Prioritizing These Categories</h3>
+        ${(st.reasoning || []).map(r => `<p style="margin:6px 0; color:var(--text); font-size:14px;">• ${escapeHtml(r)}</p>`).join("")}
+      `;
+
+      document.getElementById("strategy-tbody").innerHTML = st.categories.map(c => `
+        <tr>
+          <td><strong>${escapeHtml(c.label)}</strong><br/><small style="color:var(--muted)">${escapeHtml(c.description)}</small></td>
+          <td>${c.published_reels} / ${c.tracked_reels}</td>
+          <td>${c.views.toLocaleString()} views · <span style="color:var(--accent)">${c.engagement_rate_pct}%</span></td>
+          <td>${c.avg_watch_time_sec != null ? c.avg_watch_time_sec + "s" : "—"}</td>
+          <td style="min-width:170px">
+            <div class="bar-head"><span>${c.recommended_share_pct}%</span><span style="color:var(--muted)">${c.recommended_weekly_videos}/wk</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, c.recommended_share_pct * 2.5)}%"></div></div>
+          </td>
+          <td style="min-width:140px">
+            <input type="range" min="0.5" max="3.0" step="0.1" value="${c.manual_weight}" data-cat="${escapeAttr(c.category)}"
+              oninput="this.nextElementSibling.textContent = Number(this.value).toFixed(1) + '×'" style="margin:0; width:100px;" />
+            <span style="font-size:12px; color:var(--muted); font-weight:700;">${Number(c.manual_weight).toFixed(1)}×</span>
+          </td>
+        </tr>
+      `).join("");
+
+      document.getElementById("strategy-next-tbody").innerHTML = (st.recommended_next_topics || []).map(t => `
+        <tr>
+          <td><strong>${t.score}</strong></td>
+          <td><span class="pill">${escapeHtml((t.category || "").replace(/_/g, " ").toUpperCase())}</span></td>
+          <td><strong>${escapeHtml(t.title)}</strong><br/><small style="color:var(--muted)">${escapeHtml(t.interview_pattern || "")}</small></td>
+          <td><span class="pill ${t.evidence_type === 'verified_company_experience' ? 'ok' : ''}">${escapeHtml(t.evidence_type === 'verified_company_experience' ? 'Verified Co.' : 'General Prep')}</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" style="color:var(--muted)">No queued topics yet. Run Discover Topics on Overview.</td></tr>`;
+    }
+
+    async function savePriorities(btn) {
+      return withButtonLock(btn, "Saving...", async () => {
+        const weights = {};
+        document.querySelectorAll('#strategy-tbody input[type="range"]').forEach(el => {
+          weights[el.dataset.cat] = Number(el.value);
+        });
+        const res = await api("/api/strategy/priorities", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ weights }),
+        });
+        renderStrategy(res.strategy);
+        toast("Category priorities saved!", "ok");
+      });
+    }
+
+    function renderCalendar(items) {
+      const tb = document.getElementById("calendar-tbody");
+      if (!items || !items.length) {
+        tb.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">No calendar items yet.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = items.map(it => {
+        const d = (it.date_iso || "").slice(0, 16).replace("T", " ");
+        const stClass = it.status === "published" || it.status === "approved" ? "ok" : it.status === "failed" || it.status === "qa_failed" ? "bad" : "warn";
+        return `
+          <tr>
+            <td style="white-space:nowrap; color:var(--muted); font-size:13px">${escapeHtml(d)}</td>
+            <td><strong>${escapeHtml(it.title)}</strong></td>
+            <td><span class="pill">${escapeHtml((it.category || "").replace(/_/g, " ").toUpperCase())}</span></td>
+            <td><span class="pill ${stClass}">${escapeHtml(it.status)}</span></td>
+            <td>${it.duration_sec != null ? it.duration_sec + "s" : "—"}</td>
+            <td>${it.permalink ? `<a href="${escapeAttr(it.permalink)}" target="_blank">Instagram ↗</a>` : escapeHtml(it.error_message || "—")}</td>
+          </tr>`;
+      }).join("");
     }
 
     function renderOverview(ov) {
