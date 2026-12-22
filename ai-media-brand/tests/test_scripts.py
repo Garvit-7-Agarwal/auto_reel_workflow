@@ -82,7 +82,7 @@ def test_validator_catches_short_or_banned_scripts() -> None:
 
 
 def test_validator_passes_clean_script_and_saves_to_db(tmp_path: Path) -> None:
-    good_narration = " ".join(["This", "verified", "AI", "platform", "helps", "developers", "build", "faster."] * 12)
+    good_narration = " ".join(["This", "verified", "AI", "platform", "helps", "developers", "build", "faster."] * 14)
     payload = _sample_payload(good_narration)
     res = validate_script(payload, source_text="verified AI platform", run_llm_claim_check=False)
     assert res.passed

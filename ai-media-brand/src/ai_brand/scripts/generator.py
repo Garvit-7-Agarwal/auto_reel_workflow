@@ -63,7 +63,7 @@ STRICT GROUNDING & RETENTION RULES:
 2. Clearly distinguish verified company interview questions from general interview-preparation concepts.
 3. FIRST 3 SECONDS ARE CRITICAL: Scene 1 MUST be a 2.2-3.2 second interview hook (relatable trap, surprising tradeoff, or sharp naive-vs-optimal contrast)—NO slow intro or "Hey guys".
 4. Choose the best narrative_structure from: {", ".join(STORYTELLING_STRUCTURES)}. Favor: Hook -> Naive approach (why candidates fail) -> Simple real-world analogy -> Core mechanism/code -> Exact interview keywords to say out loud -> Memorable CTA.
-5. Pace scenes purposefully (aim for 7-12 scenes of 2.0s to 4.5s each—never let one visual animation sit unchanged past 5 seconds). Keep narration conversational, energetic, beginner-friendly (~130-210 words when depth justifies it, shorter if simple; never pad).
+5. Pace scenes purposefully (aim for 10-14 scenes of 3.0s to 4.5s each—every spoken sentence gets a distinct visual animation matching what is being said). Keep narration conversational, energetic, beginner-friendly, and **STRICTLY 115 to 170 words** so the finished Reel is **at least 45-60 seconds** (NEVER write short 50-80 word scripts).
 6. End with a natural, memorable 2-3 second payoff CTA (e.g. a follow-up interview question to answer in comments + save for interview prep).
 7. Pick ONE voice_name (exact ID only, e.g. "en-US-AndrewMultilingualNeural") from:
    {", ".join(AVAILABLE_FREE_VOICES)}

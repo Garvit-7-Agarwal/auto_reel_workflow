@@ -954,6 +954,280 @@ export const TermTag: React.FC<any> = ({ t, dur, props }) => (
   </div>
 );
 
+// 1. FLOW DIAGRAM: animated architecture nodes with glowing travelling packets
+export const FlowDiagramScene: React.FC<any> = ({ t, dur, props, accent }) => {
+  const nodes: string[] = (props.nodes && props.nodes.length >= 2) ? props.nodes.slice(0, 4) : ["Client", "Load Balancer", "Cache", "Database"];
+  const n = nodes.length;
+  const startY = 540;
+  const gapY = Math.min(165, 480 / Math.max(n - 1, 1));
+  const activeIdx = Math.min(n - 1, Math.floor((t / Math.max(dur, 1)) * (n + 0.6)));
+  const pktProg = (t * 0.85) % 1;
+  const pktY = startY + pktProg * gapY * (n - 1);
+
+  return (
+    <div style={{ position: "absolute", inset: 0 }}>
+      <div style={{ position: "absolute", top: 472, left: 0, right: 0, textAlign: "center", fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: accent }}>
+        {props.label ?? "SYSTEM ARCHITECTURE FLOW"}
+      </div>
+      <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
+        <line x1={540} y1={startY} x2={540} y2={startY + gapY * (n - 1)} stroke={C.stroke_dim} strokeWidth={5} strokeDasharray="10 8" />
+        <circle cx={540} cy={pktY} r={11} fill={accent} />
+      </svg>
+      {nodes.map((label, i) => {
+        const e = ease(t, i * 0.14, i * 0.14 + 0.28);
+        const lit = i <= activeIdx;
+        return (
+          <div
+            key={`${label}-${i}`}
+            style={{
+              position: "absolute",
+              left: 240,
+              width: 600,
+              top: startY + i * gapY - 40,
+              height: 82,
+              borderRadius: 18,
+              border: `2.5px solid ${lit ? accent : C.stroke_idle}`,
+              background: lit ? `${accent}1A` : C.bg_panel,
+              boxShadow: lit ? `0 0 28px ${accent}38` : "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: MONO,
+              fontSize: 26,
+              fontWeight: 700,
+              color: lit ? C.text_hi : C.text_mid,
+              opacity: e,
+              transform: `scale(${0.92 + 0.08 * e})`,
+            }}
+          >
+            {label}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// 2. SPLIT TRADEOFF: dynamic VS balance / bars (e.g., Latency vs Throughput)
+export const SplitTradeoffScene: React.FC<any> = ({ t, props, accent }) => {
+  const left = props.left ?? "LATENCY";
+  const right = props.right ?? "THROUGHPUT";
+  const eL = ease(t, 0.05, 0.38);
+  const eR = ease(t, 0.28, 0.62);
+  const sway = Math.sin(t * 2.4) * 6;
+  return (
+    <div style={{ ...center, top: 530 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: C.amber, marginBottom: 34 }}>
+        {props.label ?? "KEY INTERVIEW TRADE-OFF"}
+      </div>
+      <div style={{ display: "flex", gap: 34, alignItems: "center", width: 900, justifyContent: "center" }}>
+        <div style={{ flex: 1, padding: "40px 26px", borderRadius: 24, border: `3px solid ${accent}`, background: `${accent}14`, textAlign: "center", opacity: eL, transform: `translateY(${sway}px)` }}>
+          <div style={{ fontFamily: MONO, fontSize: 32, fontWeight: 800, color: accent }}>{left}</div>
+          <div style={{ height: 10, borderRadius: 5, background: C.stroke_idle, marginTop: 22, overflow: "hidden" }}>
+            <div style={{ width: `${Math.min(100, eL * 82)}%`, height: "100%", background: accent }} />
+          </div>
+        </div>
+        <div style={{ fontFamily: MONO, fontSize: 36, fontWeight: 800, color: C.text_hi, opacity: ease(t, 0.2, 0.5) }}>VS</div>
+        <div style={{ flex: 1, padding: "40px 26px", borderRadius: 24, border: `3px solid ${C.cyan}`, background: `${C.cyan}14`, textAlign: "center", opacity: eR, transform: `translateY(${-sway}px)` }}>
+          <div style={{ fontFamily: MONO, fontSize: 32, fontWeight: 800, color: C.cyan }}>{right}</div>
+          <div style={{ height: 10, borderRadius: 5, background: C.stroke_idle, marginTop: 22, overflow: "hidden" }}>
+            <div style={{ width: `${Math.min(100, eR * 68)}%`, height: "100%", background: C.cyan }} />
+          </div>
+        </div>
+      </div>
+      {props.caption && (
+        <div style={{ marginTop: 40, fontFamily: INTER, fontSize: 28, fontWeight: 600, color: C.text_mid, maxWidth: 820, textAlign: "center", opacity: ease(t, 0.45, 0.85) }}>
+          {props.caption}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// 3. FLASHCARD DECK: stacked study/Anki cards flipping into view
+export const FlashcardDeckScene: React.FC<any> = ({ t, dur, props, accent }) => {
+  const cards: string[] = (props.cards && props.cards.length ? props.cards : ["CAP Theorem", "Latency vs Throughput", "Caching Trade-offs"]).slice(0, 3);
+  const step = Math.max(0.55, dur / Math.max(cards.length, 1));
+  return (
+    <div style={{ ...center, top: 530 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: C.amber, marginBottom: 30 }}>
+        {props.label ?? "SPACED REPETITION CARDS"}
+      </div>
+      <div style={{ position: "relative", width: 780, height: 420 }}>
+        {cards.map((text, i) => {
+          const e = ease(t, i * step * 0.65, i * step * 0.65 + 0.35);
+          const rot = (i - 1) * 3.5;
+          return (
+            <div
+              key={`${text}-${i}`}
+              style={{
+                position: "absolute",
+                left: i * 16,
+                top: i * 48,
+                width: 740,
+                padding: "32px 36px",
+                borderRadius: 24,
+                border: `2.5px solid ${i === cards.length - 1 ? accent : C.amber}`,
+                background: "#0F161B",
+                boxShadow: `0 18px 40px rgba(0,0,0,0.45)`,
+                opacity: e,
+                transform: `translateY(${(1 - e) * 44}px) rotate(${rot}deg)`,
+              }}
+            >
+              <div style={{ fontFamily: MONO, fontSize: 16, color: C.text_dim, letterSpacing: "0.18em" }}>
+                FLASHCARD 0{i + 1}
+              </div>
+              <div style={{ fontFamily: INTER, fontSize: 36, fontWeight: 800, color: C.text_hi, marginTop: 10 }}>
+                {text}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// 4. CHECKLIST REVEAL: crisp animated items checking off one by one
+export const ChecklistRevealScene: React.FC<any> = ({ t, dur, props, accent }) => {
+  const items: string[] = (props.items && props.items.length ? props.items : ["Clarify requirements", "Estimate scale", "Design API & DB", "Handle trade-offs"]).slice(0, 4);
+  const step = Math.max(0.32, (dur * 0.7) / Math.max(items.length, 1));
+  return (
+    <div style={{ ...center, top: 530 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: accent, marginBottom: 28 }}>
+        {props.label ?? "STRUCTURED CHECKLIST"}
+      </div>
+      <div style={{ width: 820, display: "flex", flexDirection: "column", gap: 20 }}>
+        {items.map((item, i) => {
+          const e = ease(t, i * step, i * step + 0.28);
+          return (
+            <div key={`${item}-${i}`} style={{ display: "flex", alignItems: "center", gap: 20, padding: "22px 28px", borderRadius: 20, border: `2px solid ${accent}88`, background: `${accent}10`, opacity: e, transform: `translateX(${(1 - e) * -28}px)` }}>
+              <div style={{ width: 42, height: 42, borderRadius: 21, background: accent, color: "#030505", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 24, flexShrink: 0 }}>
+                ✓
+              </div>
+              <div style={{ fontFamily: INTER, fontSize: 32, fontWeight: 700, color: C.text_hi }}>{item}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// 5. TERMINAL CODE: dark editor with sequential line reveal & cursor glow
+export const TerminalCodeScene: React.FC<any> = ({ t, dur, props, accent }) => {
+  const lines: string[] = (props.lines && props.lines.length ? props.lines : ["// Optimal approach", "const map = new Map();", "for (const x of arr) {", "  // O(n) single pass", "}"]).slice(0, 6);
+  const step = Math.max(0.25, (dur * 0.72) / Math.max(lines.length, 1));
+  return (
+    <div style={{ ...center, top: 535 }}>
+      <div style={{ width: 860, borderRadius: 24, border: `2px solid ${C.stroke_idle}`, background: "#0A0F14", boxShadow: `0 20px 50px rgba(0,0,0,0.55)`, overflow: "hidden" }}>
+        <div style={{ height: 54, padding: "0 22px", borderBottom: `1px solid ${C.stroke_idle}`, display: "flex", alignItems: "center", justifyContent: "space-between", background: "#0E141B" }}>
+          <div style={{ display: "flex", gap: 10 }}>
+            <span style={{ width: 14, height: 14, borderRadius: 7, background: "#FF5F57" }} />
+            <span style={{ width: 14, height: 14, borderRadius: 7, background: "#FEBC2E" }} />
+            <span style={{ width: 14, height: 14, borderRadius: 7, background: "#28C840" }} />
+          </div>
+          <span style={{ fontFamily: MONO, fontSize: 18, color: C.text_dim, letterSpacing: "0.14em" }}>
+            {props.title ?? "SOLUTION.TS"}
+          </span>
+        </div>
+        <div style={{ padding: "30px 32px", fontFamily: MONO, fontSize: 28, lineHeight: 1.65 }}>
+          {lines.map((ln, i) => {
+            const e = ease(t, i * step, i * step + 0.24);
+            return (
+              <div key={i} style={{ color: ln.trim().startsWith("//") ? C.mint_bright : C.text_hi, opacity: e, transform: `translateX(${(1 - e) * 16}px)` }}>
+                {ln}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{ marginTop: 22, fontFamily: MONO, fontSize: 20, color: accent, letterSpacing: "0.16em", opacity: ease(t, 0.2, 0.6) }}>
+        {props.badge ?? "CLEAN · OPTIMAL · INTERVIEW READY"}
+      </div>
+    </div>
+  );
+};
+
+// 6. ROADMAP STEPS: vertical milestone track with active glowing node
+export const RoadmapStepsScene: React.FC<any> = ({ t, dur, props, accent }) => {
+  const steps: string[] = (props.steps && props.steps.length ? props.steps : ["Core Concept", "Architecture", "Trade-offs", "Mock Practice"]).slice(0, 4);
+  const active = Math.min(steps.length - 1, Math.floor((t / Math.max(dur, 1)) * steps.length));
+  return (
+    <div style={{ ...center, top: 530 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: accent, marginBottom: 34 }}>
+        {props.label ?? "STEP-BY-STEP ROADMAP"}
+      </div>
+      <div style={{ width: 780, display: "flex", flexDirection: "column", gap: 28 }}>
+        {steps.map((s, i) => {
+          const lit = i <= active;
+          const e = ease(t, i * 0.16, i * 0.16 + 0.3);
+          return (
+            <div key={`${s}-${i}`} style={{ display: "flex", alignItems: "center", gap: 24, opacity: e }}>
+              <div style={{ width: 64, height: 64, borderRadius: 32, border: `3px solid ${lit ? accent : C.stroke_idle}`, background: lit ? `${accent}24` : C.bg_panel, color: lit ? accent : C.text_dim, fontFamily: MONO, fontSize: 26, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: lit ? `0 0 24px ${accent}44` : "none", flexShrink: 0 }}>
+                {i + 1}
+              </div>
+              <div style={{ fontFamily: INTER, fontSize: 36, fontWeight: lit ? 800 : 600, color: lit ? C.text_hi : C.text_mid }}>{s}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// 7. STAT BARS: animated horizontal visual breakdown bars
+export const StatBarsScene: React.FC<any> = ({ t, props, accent }) => {
+  const bars: Array<{ label: string; pct: number; color?: string }> =
+    props.bars && props.bars.length
+      ? props.bars.slice(0, 3)
+      : [
+          { label: "RANDOM PREP", pct: 32, color: C.red },
+          { label: "STRUCTURED PREP", pct: 86, color: accent },
+        ];
+  return (
+    <div style={{ ...center, top: 580 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: C.text_mid, marginBottom: 40 }}>
+        {props.label ?? "IMPACT COMPARISON"}
+      </div>
+      <div style={{ width: 820, display: "flex", flexDirection: "column", gap: 36 }}>
+        {bars.map((b, i) => {
+          const e = ease(t, i * 0.25, i * 0.25 + 0.65);
+          const col = b.color ?? accent;
+          return (
+            <div key={b.label}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontFamily: MONO, fontSize: 24, fontWeight: 700, color: col, marginBottom: 12 }}>
+                <span>{b.label}</span>
+                <span>{Math.round(b.pct * e)}%</span>
+              </div>
+              <div style={{ height: 28, borderRadius: 14, background: C.stroke_idle, overflow: "hidden" }}>
+                <div style={{ width: `${b.pct * e}%`, height: "100%", background: col, borderRadius: 14, boxShadow: `0 0 22px ${col}66` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// 8. QUOTE SPOTLIGHT: dramatic kinetic typographic statement
+export const QuoteSpotlightScene: React.FC<any> = ({ t, props, accent }) => {
+  const e = ease(t, 0, 0.34);
+  const lineW = ease(t, 0.18, 0.58);
+  return (
+    <div style={{ ...center, top: 610, paddingLeft: 96, paddingRight: 96 }}>
+      <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.22em", color: accent, marginBottom: 24, opacity: e }}>
+        {props.kicker ?? "KEY TAKEAWAY"}
+      </div>
+      <div style={{ fontFamily: INTER, fontSize: 64, fontWeight: 800, color: C.text_hi, textAlign: "center", lineHeight: 1.16, letterSpacing: "-0.03em", opacity: e, transform: `translateY(${(1 - e) * 20}px)` }}>
+        {props.text}
+      </div>
+      <div style={{ width: `${lineW * 420}px`, height: 6, borderRadius: 3, background: accent, marginTop: 34, boxShadow: `0 0 24px ${accent}88` }} />
+    </div>
+  );
+};
+
 export const SCENES: Record<string, React.FC<any>> = {
   hero_word: HeroWord,
   hook_number: HookNumber,
@@ -964,4 +1238,12 @@ export const SCENES: Record<string, React.FC<any>> = {
   keyword_chips: KeywordChips,
   comment_cta: CommentCta,
   term_tag: TermTag,
+  flow_diagram: FlowDiagramScene,
+  split_tradeoff: SplitTradeoffScene,
+  flashcard_deck: FlashcardDeckScene,
+  checklist_reveal: ChecklistRevealScene,
+  terminal_code: TerminalCodeScene,
+  roadmap_steps: RoadmapStepsScene,
+  stat_bars: StatBarsScene,
+  quote_spotlight: QuoteSpotlightScene,
 };

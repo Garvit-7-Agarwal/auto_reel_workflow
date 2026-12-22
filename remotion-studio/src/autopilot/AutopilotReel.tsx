@@ -147,34 +147,40 @@ export const AutopilotReel: React.FC<{ manifest: any }> = ({ manifest }) => {
         }}
       />
 
-      {/* Active scenes with smooth context-aware enter/exit fades */}
+      {/* Active scenes: strictly sequential (zero overlapping primary scenes) */}
       {beats.flatMap((b) =>
         b.scenes.map((s: any, i: number) => {
           const a = chunkStart[s.at_chunk] ?? 0;
           const endChunk = s.until_chunk
             ? chunks.find((c) => c.id === s.until_chunk)
             : b.chunks[b.chunks.length - 1];
-          const e = endChunk?.end_s ?? total;
-          const { enterS, exitS } = transitionFor(s.type);
+          const nextIdx = chunks.findIndex((c) => c.id === endChunk?.id) + 1;
+          const hardEnd =
+            nextIdx > 0 && nextIdx < chunks.length
+              ? chunks[nextIdx].start_s
+              : total;
           const lastChunkId = chunks[chunks.length - 1]?.id;
           const isFinalScene = Boolean(lastChunkId && s.until_chunk === lastChunkId);
 
-          if (t < a - 0.02 || (!isFinalScene && t > e + exitS)) return null;
+          if (t < a || (!isFinalScene && t >= hardEnd)) return null;
           const Comp = SCENES[s.type];
           if (!Comp) return null;
 
-          // Keep frame 0 instantly visible for strong hook
+          const localDur = Math.max(0.4, hardEnd - a);
+          const { enterS } = transitionFor(s.type);
+
+          // Keep frame 0 instantly visible for strong hook; fade out BEFORE next scene starts
           const sceneEnter =
-            s.at_chunk === "c1"
+            s.at_chunk === chunks[0]?.id
               ? 1
-              : interpolate(t, [a, a + enterS], [0, 1], {
+              : interpolate(t, [a, a + Math.min(enterS, localDur * 0.25)], [0, 1], {
                   extrapolateLeft: "clamp",
                   extrapolateRight: "clamp",
                   easing: Easing.bezier(0.22, 1, 0.36, 1),
                 });
           const sceneExit = isFinalScene
             ? 1
-            : interpolate(t, [e - 0.04, e + exitS], [1, 0], {
+            : interpolate(t, [Math.max(a + 0.15, hardEnd - 0.12), hardEnd], [1, 0], {
                 extrapolateLeft: "clamp",
                 extrapolateRight: "clamp",
                 easing: Easing.bezier(0.4, 0, 1, 1),
@@ -183,7 +189,7 @@ export const AutopilotReel: React.FC<{ manifest: any }> = ({ manifest }) => {
           const sceneScale =
             s.type === "hero_word" || s.type === "hook_number"
               ? 1
-              : 0.985 + 0.015 * sceneEnter;
+              : 0.97 + 0.03 * sceneEnter;
 
           return (
             <div
@@ -198,7 +204,7 @@ export const AutopilotReel: React.FC<{ manifest: any }> = ({ manifest }) => {
             >
               <Comp
                 t={Math.max(0, t - a)}
-                dur={Math.max(0.2, e - a)}
+                dur={localDur}
                 props={s.props ?? {}}
                 cues={s.cues ?? []}
                 chunkStart={chunkStart}

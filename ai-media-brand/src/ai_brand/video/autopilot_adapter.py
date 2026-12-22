@@ -156,6 +156,185 @@ def _pick_keywords(text: str) -> list[str]:
     return seen[:4]
 
 
+def _extract_short_headline(sentence: str, max_words: int = 5) -> str:
+    clean = re.sub(r"[—–]+", " ", sentence).strip(" .,!?")
+    words = clean.split()
+    return " ".join(words[:max_words])
+
+
+def _choose_scene_for_sentence(
+    text: str,
+    idx: int,
+    total_chunks: int,
+    topic_title: str,
+    prev_type: str,
+    used_counts: dict[str, int],
+) -> tuple[str, dict[str, Any], str, str, str]:
+    """Pick a UNIQUE, content-matched Remotion scene, palette, pill text, and tone for ONE spoken sentence."""
+    low = text.lower()
+    is_first = idx == 0
+    is_last = idx == total_chunks - 1
+    kws = _pick_keywords(text)
+
+    # 1. Explicit semantic match from what the speaker is ACTUALLY saying
+    if is_last or any(w in low for w in ("comment", "drop it", "link in", "bio", "follow", "save this", "which question", "hardest")):
+        q_text = text.strip() if "?" in text else f"Comment your answer on {topic_title.split(':')[0][:42]}!"
+        return (
+            "comment_cta",
+            {"question": q_text[:95], "next_ep": "SAVE FOR INTERVIEW PREP"},
+            "indigo",
+            "YOUR TURN · COMMENT",
+            "turn",
+        )
+
+    if any(w in low for w in ("flashcard", "anki", "spaced repetition", "memorize", "revise", "revision", "notes", "cheat sheet")):
+        cards = kws[:3] if len(kws) >= 2 else ["Core Trade-offs", "Spaced Repetition", "Interview Recall"]
+        return (
+            "flashcard_deck",
+            {"label": "MEMORY CARDS", "cards": cards},
+            "amber",
+            "REMEMBER · FLASHCARDS",
+            "analogy",
+        )
+
+    if any(w in low for w in ("versus", " vs ", "trade-off", "tradeoff", "difference between", "compare", "latency", "throughput")):
+        if "latency" in low and "throughput" in low:
+            left, right = "LATENCY", "THROUGHPUT"
+        elif " vs " in low or "versus" in low:
+            m = re.search(r"([A-Za-z0-9+_-]+)\s+(?:vs\.?|versus)\s+([A-Za-z0-9+_-]+)", text, re.I)
+            left, right = (m.group(1).upper(), m.group(2).upper()) if m else ("OPTION A", "OPTION B")
+        else:
+            left, right = (kws[0].upper(), kws[1].upper()) if len(kws) >= 2 else ("SPEED", "SCALE")
+        return (
+            "split_tradeoff",
+            {"label": "KEY TRADE-OFF", "left": left[:14], "right": right[:14], "caption": _extract_short_headline(text, 9)},
+            "mint",
+            "TRADE-OFF · COMPARE",
+            "solution",
+        )
+
+    if any(w in low for w in ("diagram", "architecture", "large-scale", "scalable", "load balanc", "pipeline", "request", "distributed", "microservice")):
+        nodes = (
+            ["Client", "Load Balancer", "API Servers", "Cache + DB"]
+            if "load" in low or "scale" in low or "large" in low
+            else ["Input", "Processing", "Storage", "Response"]
+        )
+        return (
+            "flow_diagram",
+            {"label": "SYSTEM ARCHITECTURE", "nodes": nodes},
+            "mint",
+            "ARCHITECTURE · FLOW",
+            "solution",
+        )
+
+    if "hash" in low and "ring" in low:
+        return (
+            "hash_ring",
+            {"label": "CONSISTENT HASH RING"},
+            "mint",
+            "HASH RING",
+            "solution",
+        )
+
+    if any(w in low for w in ("code", "python", "java", "sql", "git", "algorithm", "array", "tree", "graph", "dynamic programming", "binary search", "function", "query", "fork", "repo")):
+        headline = _extract_short_headline(text, 6)
+        return (
+            "terminal_code",
+            {
+                "title": "IMPLEMENTATION.TS",
+                "lines": [
+                    f"// {headline}",
+                    f"const concept = '{(kws[0] if kws else 'optimal')}';",
+                    "function solve(input) {",
+                    "  return optimize(input);",
+                    "}",
+                ],
+                "badge": "CLEAN · OPTIMAL · INTERVIEW READY",
+            },
+            "mint",
+            "CODE · PATTERN",
+            "solution",
+        )
+
+    if any(w in low for w in ("organize", "roadmap", "step", "break down", "breaks down", "structured", "plan", "prep", "framework", "guide", "sample solution", "deep dive")):
+        if prev_type != "checklist_reveal" and used_counts.get("checklist_reveal", 0) <= used_counts.get("roadmap_steps", 0):
+            items = [x.strip(" .,")[:32] for x in re.split(r",|and\b", text) if len(x.strip()) > 3][:4]
+            if len(items) < 3:
+                items = ["Core concepts", "Sample diagrams", "Real trade-offs", "Interview practice"]
+            return (
+                "checklist_reveal",
+                {"label": "STRUCTURED BREAKDOWN", "items": items},
+                "mint",
+                "CHECKLIST · PREP",
+                "solution",
+            )
+        return (
+            "roadmap_steps",
+            {"label": "PREP ROADMAP", "steps": ["Understand Concept", "Draw Architecture", "Explain Trade-offs", "Practice Questions"]},
+            "amber",
+            "STEP BY STEP",
+            "analogy",
+        )
+
+    if any(w in low for w in ("lose", "fail", "wrong", "mistake", "guessing", "scatter", "stop ", "don't", "crash", "slow", "trap", "overload", "problem")):
+        if prev_type != "comparison_cards":
+            return (
+                "comparison_cards",
+                {
+                    "bad": {"title": "Common Mistake", "body": _extract_short_headline(text, 8)},
+                    "good": {"title": "Better Approach", "body": "Structured reasoning & clear trade-offs."},
+                    "secondIsBad": False,
+                },
+                "red",
+                "AVOID THIS TRAP",
+                "problem",
+            )
+        return (
+            "stat_bars",
+            {
+                "label": "INTERVIEW IMPACT",
+                "bars": [
+                    {"label": "GUESSING", "pct": 28, "color": "#F06048"},
+                    {"label": "STRUCTURED ANSWER", "pct": 85, "color": "#48E0B0"},
+                ],
+            },
+            "red",
+            "WHY IT MATTERS",
+            "problem",
+        )
+
+    # 2. Opening hook variety (when not already matched semantically above)
+    if is_first:
+        m_pct = re.search(r"(\d+)%", text)
+        if m_pct:
+            return (
+                "hook_number",
+                {"from": 0, "to": int(m_pct.group(1)), "suffix": "%", "count_s": 1.1, "label": _extract_short_headline(text, 7).upper()},
+                "red",
+                "INTERVIEW TRAP",
+                "problem",
+            )
+        return (
+            "quote_spotlight",
+            {"kicker": "INTERVIEW REALITY", "text": _extract_short_headline(text, 7)},
+            "red",
+            "HOOK · PAY ATTENTION",
+            "problem",
+        )
+
+    # 3. Dynamic fallback pool — NEVER repeats the previous scene type!
+    fallback_pool = [
+        ("quote_spotlight", {"kicker": "KEY INSIGHT", "text": _extract_short_headline(text, 7)}, "mint", "KEY INSIGHT", "solution"),
+        ("keyword_chips", {"title": "CONCEPTS TO KNOW", "keywords": (kws[:4] if kws else [_extract_short_headline(text, 3)])}, "amber", "CONCEPTS", "analogy"),
+        ("stat_bars", {"label": "LEARNING EFFICIENCY", "bars": [{"label": "RANDOM PREP", "pct": 30, "color": "#F06048"}, {"label": "FOCUSED PREP", "pct": 84, "color": "#48E0B0"}]}, "mint", "IMPACT", "solution"),
+        ("hero_word", {"word": (kws[0].upper() if kws else _extract_short_headline(text, 2).upper())[:14], "sub": _extract_short_headline(text, 7), "size": 124}, "amber", "SPOTLIGHT", "analogy"),
+        ("analogy_illustration", {"title": "MENTAL MODEL", "subtitle": _extract_short_headline(text, 8)}, "amber", "ANALOGY", "analogy"),
+    ]
+    candidates = [x for x in fallback_pool if x[0] != prev_type]
+    candidates.sort(key=lambda x: used_counts.get(x[0], 0))
+    return candidates[0]
+
+
 def build_autopilot_manifest_and_audio(
     settings: Settings,
     topic: VerifiedTopic,
@@ -163,7 +342,7 @@ def build_autopilot_manifest_and_audio(
     work_dir: Path,
     episode_num: int = 1,
 ) -> tuple[dict[str, Any], Path, Path, Path, float]:
-    """Synthesize tightened voiceover, build AutopilotReel manifest, and mix SFX."""
+    """Synthesize tightened voiceover, build 1-scene-per-sentence AutopilotReel manifest, and mix SFX."""
     assets_dir = settings.project_root / "assets" / "autopilot"
     vdir = work_dir / "autopilot_voice"
     vdir.mkdir(parents=True, exist_ok=True)
@@ -217,7 +396,7 @@ def build_autopilot_manifest_and_audio(
                 "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.03:"
                 "stop_periods=-1:stop_duration=0.18:stop_threshold=-38dB:stop_silence=0.12,"
                 "areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,"
-                "atempo=1.15",
+                "atempo=1.12",
                 "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wp),
             ],
             check=True,
@@ -250,115 +429,69 @@ def build_autopilot_manifest_and_audio(
     )
     total_dur = round(_probe_dur(voice_wav) + 0.85, 2)
 
-    # 2. Partition chunks cleanly into the 7 narrative phases
-    n = len(chunks)
-    if n < 7:
-        # Pad logical grouping cleanly
-        groups = [[chunks[min(i, n - 1)]] for i in range(7)]
-    else:
-        cuts = [max(1, int(round(n * r))) for r in (0.14, 0.30, 0.45, 0.68, 0.78, 0.88)]
-        prev = 0
-        groups = []
-        for c_idx in cuts:
-            c_idx = max(prev + 1, min(n - (7 - len(groups) - 1), c_idx))
-            groups.append(chunks[prev:c_idx])
-            prev = c_idx
-        groups.append(chunks[prev:])
-
+    # 2. ONE unique, content-matched visual scene PER spoken sentence (zero repetitive template!)
     cat_label = topic.category.value.replace("_", " ").upper()
-    kw_list = []
+    kw_list: list[str] = []
     for ch in chunks:
         for k in ch["keywords"]:
             if k not in kw_list:
                 kw_list.append(k)
-    kw_list = (kw_list[:5] or [topic.title.split(":")[0][:26]])
+    kw_list = kw_list[:5] or [topic.title.split(":")[0][:22]]
 
-    short_title = topic.title.split(":")[0][:26].upper()
-    metric_match = re.search(r"\b(\d+%|\d+x|O\([^)]+\)|\$\d+)\b", f"{topic.title} {script.payload.narration}")
-    is_hash_topic = "hash" in topic.title.lower() or "cache" in topic.title.lower()
+    phase_names = ["hook", "naive", "analogy", "mechanism", "formula", "keywords", "cta"]
+    beats: list[dict[str, Any]] = []
+    prev_type = ""
+    used_counts: dict[str, int] = {}
 
-    phase_defs = [
-        ("hook", {"text": f"INTERVIEW TRAP · EP {episode_num:02d}", "tone": "problem"}, "red", [
-            {
-                "type": "hook_number" if metric_match else "hero_word",
-                "at_chunk": groups[0][0]["id"],
-                "until_chunk": groups[0][-1]["id"],
-                "props": (
-                    {"from": 0, "to": int(re.sub(r"\D", "", metric_match.group(1)) or "80"), "suffix": "%", "count_s": 1.2, "label": short_title}
-                    if metric_match and "%" in metric_match.group(1)
-                    else {"word": short_title[:14], "sub": script.payload.main_hook[:48], "size": 128}
-                ),
-                "cues": [{"at": groups[0][0]["id"], "action": "counter_to", "sfx": "counter_tick"}],
-            }
-        ]),
-        ("naive", {"text": f"PROBLEM · {cat_label}", "tone": "problem"}, "red", [
-            {
-                "type": "comparison_cards",
-                "at_chunk": groups[1][0]["id"],
-                "until_chunk": groups[1][-1]["id"],
-                "props": {
-                    "bad": {"title": "Naive Approach", "body": groups[1][0]["caption"][:80]},
-                    "good": {"title": "Why It Breaks", "body": groups[1][-1]["caption"][:80]},
-                    "secondIsBad": True,
-                },
-                "cues": [{"at": groups[1][0]["id"], "action": "stamp_bad", "sfx": "bad"}],
-            }
-        ]),
-        ("analogy", {"text": "REAL LIFE ANALOGY", "tone": "analogy"}, "amber", [
-            {
-                "type": "analogy_illustration",
-                "at_chunk": groups[2][0]["id"],
-                "until_chunk": groups[2][-1]["id"],
-                "props": {"title": "MENTAL MODEL", "subtitle": groups[2][0]["caption"][:64]},
-                "cues": [{"at": groups[2][0]["id"], "action": "node_on", "sfx": "node_on"}],
-            }
-        ]),
-        ("mechanism", {"text": f"SOLUTION · {cat_label}", "tone": "solution"}, "mint", [
-            {
-                "type": "hash_ring" if is_hash_topic else "hero_word",
-                "at_chunk": groups[3][0]["id"],
-                "until_chunk": groups[3][-1]["id"],
-                "props": (
-                    {"label": short_title, "stepAddChunk": groups[3][-1]["id"], "stepVnodeChunk": groups[3][-1]["id"]}
-                    if is_hash_topic
-                    else {"word": short_title[:14], "sub": "CORE MECHANISM", "size": 124}
-                ),
-                "cues": [{"at": groups[3][0]["id"], "action": "node_on", "sfx": "good"}],
-            }
-        ]),
-        ("formula", {"text": "REMEMBER THIS", "tone": "solution"}, "mint", [
-            {
-                "type": "formula_bar",
-                "at_chunk": groups[4][0]["id"],
-                "until_chunk": groups[4][-1]["id"],
-                "props": {"formula": kw_list[0][:22], "sub": short_title},
-                "cues": [{"at": groups[4][0]["id"], "action": "stamp_good", "sfx": "good"}],
-            }
-        ]),
-        ("keywords", {"text": "INTERVIEW KEYWORDS", "tone": "solution"}, "mint", [
-            {
-                "type": "keyword_chips",
-                "at_chunk": groups[5][0]["id"],
-                "until_chunk": groups[5][-1]["id"],
-                "props": {"title": "SAY THESE IN INTERVIEWS", "keywords": kw_list},
-                "cues": [{"at": groups[5][0]["id"], "action": "highlight", "sfx": "tag_in"}],
-            }
-        ]),
-        ("cta", {"text": "TUM BATAO", "tone": "turn"}, "indigo", [
-            {
-                "type": "comment_cta",
-                "at_chunk": groups[6][0]["id"],
-                "until_chunk": groups[6][-1]["id"],
-                "props": {"question": f"How would you handle {topic.title.split(':')[0][:46]} at scale?", "next_ep": "SAVE FOR INTERVIEW PREP"},
-                "cues": [{"at": groups[6][0]["id"], "action": "highlight", "sfx": "node_on"}],
-            }
-        ]),
-    ]
+    for idx, ch in enumerate(chunks):
+        stype, props, palette, pill_text, pill_tone = _choose_scene_for_sentence(
+            text=f"{ch['caption']} {ch['english']}",
+            idx=idx,
+            total_chunks=len(chunks),
+            topic_title=topic.title,
+            prev_type=prev_type,
+            used_counts=used_counts,
+        )
+        prev_type = stype
+        used_counts[stype] = used_counts.get(stype, 0) + 1
+        phase = phase_names[min(6, int((idx / max(len(chunks), 1)) * 7))]
+        if idx == len(chunks) - 1:
+            phase = "cta"
+        elif idx == 0:
+            phase = "hook"
 
-    beats = [
-        {"id": f"b{i + 1}_{phase}", "phase": phase, "stage_pill": pill, "palette": pal, "chunks": grp, "scenes": scenes}
-        for i, ((phase, pill, pal, scenes), grp) in enumerate(zip(phase_defs, groups))
-    ]
+        sfx_name = {
+            "hero_word": "hero_word",
+            "hook_number": "counter_tick",
+            "comparison_cards": "bad",
+            "flow_diagram": "edge_travel",
+            "split_tradeoff": "node_on",
+            "flashcard_deck": "tag_in",
+            "checklist_reveal": "good",
+            "terminal_code": "node_on",
+            "roadmap_steps": "edge_travel",
+            "stat_bars": "counter_tick",
+            "comment_cta": "node_on",
+        }.get(stype, "scene_cut")
+
+        beats.append(
+            {
+                "id": f"b{idx + 1}_{stype}",
+                "phase": phase,
+                "stage_pill": {"text": pill_text, "tone": pill_tone},
+                "palette": palette,
+                "chunks": [ch],
+                "scenes": [
+                    {
+                        "type": stype,
+                        "at_chunk": ch["id"],
+                        "until_chunk": ch["id"],
+                        "props": props,
+                        "cues": [{"at": ch["id"], "action": "node_on", "sfx": sfx_name}],
+                    }
+                ],
+            }
+        )
 
     manifest: dict[str, Any] = {
         "meta": {

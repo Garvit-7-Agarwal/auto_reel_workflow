@@ -92,8 +92,8 @@ def validate_script(
     words = payload.narration.split()
     word_count = len(words)
 
-    if word_count < 60:
-        issues.append(f"Narration too short ({word_count} words; expected >= 60).")
+    if word_count < 100:
+        issues.append(f"Narration too short ({word_count} words; expected >= 100 for 40s+ Reel).")
     elif word_count > 260:
         issues.append(f"Narration too long ({word_count} words; expected <= 260 for Reels).")
 
