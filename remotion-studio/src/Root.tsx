@@ -5,6 +5,7 @@ import {
   DynamicBrandReel,
   type DynamicReelProps,
 } from "./DynamicBrandReel";
+import { AutopilotReel } from "./autopilot/AutopilotReel";
 
 const DEFAULT_DYNAMIC_PROPS: DynamicReelProps = {
   fps: 60,
@@ -64,6 +65,19 @@ const calculateDynamicMetadata: CalculateMetadataFunction<
   };
 };
 
+const calculateAutopilotMetadata: CalculateMetadataFunction<
+  Record<string, unknown>
+> = ({ props }) => {
+  const m = (props as { manifest?: { meta?: { target_duration_s?: number } } })
+    .manifest;
+  return {
+    durationInFrames: Math.ceil((m?.meta?.target_duration_s ?? 70) * 60),
+    fps: 60,
+    width: 1080,
+    height: 1920,
+  };
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
@@ -84,6 +98,16 @@ export const RemotionRoot: React.FC = () => {
         height={1920}
         defaultProps={DEFAULT_DYNAMIC_PROPS as unknown as Record<string, unknown>}
         calculateMetadata={calculateDynamicMetadata}
+      />
+      <Composition
+        id="AutopilotReel"
+        component={AutopilotReel as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={4200}
+        fps={60}
+        width={1080}
+        height={1920}
+        defaultProps={{ manifest: null }}
+        calculateMetadata={calculateAutopilotMetadata}
       />
     </>
   );

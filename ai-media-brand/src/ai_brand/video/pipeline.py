@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 from typing import Any
 
 from ai_brand.config import Settings
 from ai_brand.db import Database
 from ai_brand.models import VerifiedTopic, VideoBuildRecord, VideoScriptRecord, VideoStatus
+from ai_brand.video.autopilot_adapter import (
+    build_autopilot_manifest_and_audio,
+    render_autopilot_mp4,
+)
 from ai_brand.video.asset_collector import (
     capture_product_screenshots,
     discover_styles_inventory,
@@ -89,6 +94,50 @@ def produce_video_for_topic(
     work_dir = settings.project_root / "output" / "jobs" / topic.topic_key
     work_dir.mkdir(parents=True, exist_ok=True)
     out_mp4 = settings.project_root / "output" / "reels" / f"{topic.topic_key}.mp4"
+
+    # Default to the new dark-obsidian AutopilotReel engine (set REEL_ENGINE=dynamic to fall back)
+    reel_engine = os.environ.get("REEL_ENGINE", "autopilot").strip().lower()
+    if reel_engine == "autopilot" and (settings.project_root / "assets" / "autopilot" / "music_bed.wav").exists():
+        ep_num = max(1, len(db.list_videos(limit=500)) + 1)
+        ap_manifest, voice_wav, music_bed, sfx_wav, ap_dur = build_autopilot_manifest_and_audio(
+            settings=settings,
+            topic=topic,
+            script=script,
+            work_dir=work_dir,
+            episode_num=ep_num,
+        )
+        render_autopilot_mp4(
+            remotion_dir=remotion_dir,
+            manifest=ap_manifest,
+            voice_wav=voice_wav,
+            music_bed=music_bed,
+            sfx_wav=sfx_wav,
+            work_dir=work_dir,
+            out_mp4=out_mp4,
+        )
+        qa = inspect_rendered_video(
+            mp4_path=out_mp4,
+            script=script,
+            expected_min_duration=max(10.0, ap_dur - 2.0),
+            work_dir=work_dir,
+            gemini_api_key=settings.gemini_api_key,
+            vision_model=settings.gemini_verifier_model,
+            run_vision_qa=run_vision_qa,
+        )
+        now = datetime.now(timezone.utc)
+        record = VideoBuildRecord(
+            topic_key=topic.topic_key,
+            mp4_path=str(out_mp4),
+            style_direction="autopilot_obsidian_mint",
+            voice_name=script.payload.voice_name or "hi-IN-MadhurNeural",
+            duration_sec=qa.duration_sec,
+            status=VideoStatus.READY_FOR_APPROVAL if qa.passed else VideoStatus.QA_FAILED,
+            qa_json=qa.model_dump_json(),
+            created_at=now,
+            updated_at=now,
+        )
+        db.save_video(record)
+        return record
 
     # 1. Voiceover + exact word timings ($0 edge-tts)
     lead_in_ms = 350
