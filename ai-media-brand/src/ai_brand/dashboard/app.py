@@ -188,23 +188,38 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         )
         return ctrl.model_dump(mode="json")
 
+    PLACEMENT_CAT_VALUES = {
+        "dsa_coding", "system_design", "ai_ml", "software_dev", "cs_fundamentals", "placement_prep",
+    }
+
     @app.get("/api/topics")
     def list_topics(
         status_filter: str | None = None,
         limit: int = 40,
+        placement_only: bool = False,
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
     ) -> list[dict]:
         tstatus = TopicStatus(status_filter) if status_filter else None
-        items = db.list_topics(status=tstatus, limit=limit)
+        items = db.list_topics(status=tstatus, limit=max(limit, 250) if placement_only else limit)
+        if placement_only:
+            items = [t for t in items if t.category.value in PLACEMENT_CAT_VALUES][:limit]
         return [t.model_dump(mode="json") for t in items]
 
     @app.get("/api/scripts")
     def list_scripts(
+        placement_only: bool = False,
         _auth: None = Depends(_require_auth),
         db: Database = Depends(_get_db),
     ) -> list[dict]:
-        return [s.model_dump(mode="json") for s in db.list_scripts(limit=50)]
+        scripts = db.list_scripts(limit=100)
+        if placement_only:
+            t_map = {t.topic_key: t for t in db.list_topics(limit=500)}
+            scripts = [
+                s for s in scripts
+                if (t := t_map.get(s.topic_key)) is not None and t.category.value in PLACEMENT_CAT_VALUES
+            ]
+        return [s.model_dump(mode="json") for s in scripts]
 
     @app.put("/api/scripts/{topic_key}")
     def edit_script(

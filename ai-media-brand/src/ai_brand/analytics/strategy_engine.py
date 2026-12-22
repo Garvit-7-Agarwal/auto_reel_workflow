@@ -216,12 +216,16 @@ def compute_ai_strategy(db: Database) -> dict[str, Any]:
                 f"Maintaining exploration slots for untested categories: {', '.join(untested)}."
             )
 
-    # Next recommended topics from queue
+    # Next recommended topics from queue — STRICTLY the 6 new IT Placement categories
+    allowed_cats = {cat_id for cat_id, _, _ in PLACEMENT_CATEGORY_META}
     next_topics = sorted(
-        [t for t in topics if t.status.value in ("selected", "queued")],
+        [
+            t for t in topics
+            if t.status.value in ("selected", "queued") and t.category.value in allowed_cats
+        ],
         key=lambda t: t.total_score * manual_weights.get(t.category.value, 1.0),
         reverse=True,
-    )[:6]
+    )[:8]
     next_up = [
         {
             "topic_key": t.topic_key,

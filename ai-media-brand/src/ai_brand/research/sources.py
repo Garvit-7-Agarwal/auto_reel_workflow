@@ -475,40 +475,29 @@ def discover_all_candidates(
     timeout_seconds: float = 12.0,
     github_token: str = "",
 ) -> tuple[list[TopicCandidate], int, int, list[str]]:
-    """Query all configured official sources safely and return candidates + stats."""
+    """Discover ONLY IT Placement Interview topics across the 6 target categories."""
     candidates: list[TopicCandidate] = []
     errors: list[str] = []
     queried = 0
     succeeded = 0
 
-    # 1. Verified evergreen IT Placement concept bank (always reliable, $0, zero fabricated claims)
+    # 1. Verified evergreen IT Placement concept bank (all 6 categories, zero fabricated claims)
     queried += 1
     try:
-        candidates.extend(get_curated_placement_candidates(limit=21))
+        candidates.extend(get_curated_placement_candidates(limit=25))
         succeeded += 1
     except Exception as exc:
         errors.append(f"placement_curated_bank: {exc}")
 
+    # 2. Live interview / placement / system-design discussions & open-source prep repos
     with httpx.Client(
         timeout=timeout_seconds,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT},
     ) as client:
-        for src in RSS_SOURCES:
-            queried += 1
-            try:
-                candidates.extend(fetch_rss_source(client, src))
-                succeeded += 1
-            except Exception as exc:
-                errors.append(f"{src.source_id}: {exc}")
-
         api_fetchers: list[tuple[str, Callable[[], list[TopicCandidate]]]] = [
-            ("hn_interview_discussions", lambda: fetch_hn_interview_discussions(client)),
-            ("github_interview_repos", lambda: fetch_github_interview_repos(client, github_token=github_token)),
-            ("huggingface_daily_papers", lambda: fetch_huggingface_daily_papers(client)),
-            ("huggingface_trending_spaces", lambda: fetch_huggingface_trending_spaces(client)),
-            ("github_trending_ai", lambda: fetch_github_trending_ai(client, github_token=github_token)),
-            ("arxiv_ai", lambda: fetch_arxiv_ai_papers(client)),
+            ("hn_interview_discussions", lambda: fetch_hn_interview_discussions(client, limit=12)),
+            ("github_interview_repos", lambda: fetch_github_interview_repos(client, github_token=github_token, limit=10)),
         ]
         for name, fn in api_fetchers:
             queried += 1
