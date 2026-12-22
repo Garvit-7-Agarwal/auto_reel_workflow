@@ -29,5 +29,7 @@ remotion-studio/public/jobs/
 *.mp4
 *.mov
 *.wav
+!ai-media-brand/assets/autopilot/*.wav
+!ai-media-brand/assets/autopilot/sfx/*.wav
 *.mp3
 .DS_Store
