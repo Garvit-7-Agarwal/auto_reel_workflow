@@ -39,11 +39,93 @@ def _probe_dur(media_path: Path) -> float:
     )
 
 
+_HINGLISH_TTS_PHONETICS: tuple[tuple[str, str], ...] = (
+    # Colliding words that hi-IN-MadhurNeural otherwise misreads as Hindi (e.g. "use" -> "उसे")
+    (r"\buse\b", "यूज़"),
+    (r"\bused\b", "यूज़्ड"),
+    (r"\busing\b", "यूज़िंग"),
+    (r"\busers\b", "यूज़र्स"),
+    (r"\buser\b", "यूज़र"),
+    (r"\bcases\b", "केसेस"),
+    (r"\bcase\b", "केस"),
+    (r"\bbase\b", "बेस"),
+    (r"\brate\b", "रेट"),
+    (r"\bcode\b", "कोड"),
+    (r"\bdata\b", "डेटा"),
+    (r"\btime\b", "टाइम"),
+    (r"\bname\b", "नेम"),
+    (r"\bsame\b", "सेम"),
+    (r"\bscale\b", "स्केल"),
+    (r"\bscalable\b", "स्केलेबल"),
+    (r"\bload\b", "लोड"),
+    (r"\bnodes\b", "नोड्स"),
+    (r"\bnode\b", "नोड"),
+    (r"\bpath\b", "पाथ"),
+    (r"\bmode\b", "मोड"),
+    (r"\bline\b", "लाइन"),
+    (r"\brule\b", "रूल"),
+    (r"\bsize\b", "साइज़"),
+    (r"\btype\b", "टाइप"),
+    (r"\bflow\b", "फ़्लो"),
+    (r"\bhash\b", "हैश"),
+    (r"\bhashing\b", "हैशिंग"),
+    (r"\bcache\b", "कैश"),
+    (r"\bcaching\b", "कैशिंग"),
+    (r"\bqueue\b", "क्यू"),
+    (r"\bstack\b", "स्टैक"),
+    (r"\bheap\b", "हीप"),
+    (r"\bkeys\b", "कीज़"),
+    (r"\bkey\b", "की"),
+    (r"\bstate\b", "स्टेट"),
+    (r"\bspace\b", "स्पेस"),
+    (r"\bstore\b", "स्टोर"),
+    (r"\bnotes\b", "नोट्स"),
+    (r"\bnote\b", "नोट"),
+    (r"\bsave\b", "सेव"),
+    (r"\bshare\b", "शेयर"),
+    (r"\btrade-offs\b", "ट्रेड ऑफ़्स"),
+    (r"\btrade-off\b", "ट्रेड ऑफ़"),
+    (r"\bvs\.?\b", "वर्सेस"),
+    # Tech acronyms so TTS spells them crisply
+    (r"\bAPIs\b", "ए पी आईज़"),
+    (r"\bAPI\b", "ए पी आई"),
+    (r"\bAI\b", "ए आई"),
+    (r"\bSQL\b", "एस क्यू एल"),
+    (r"\bDBMS\b", "डी बी एम एस"),
+    (r"\bOOPs?\b", "ऊप्स"),
+    (r"\bBFS\b", "बी एफ़ एस"),
+    (r"\bDFS\b", "डी एफ़ एस"),
+    (r"\bDP\b", "डी पी"),
+    (r"\bRAG\b", "रैग"),
+    (r"\bLLMs\b", "एल एल एम्ज़"),
+    (r"\bLLM\b", "एल एल एम"),
+    (r"\bHLD\b", "एच एल डी"),
+    (r"\bLLD\b", "एल एल डी"),
+    (r"\bCDN\b", "सी डी एन"),
+    (r"\bTCP\b", "टी सी पी"),
+    (r"\bHTTP\b", "एच टी टी पी"),
+    (r"\bREST\b", "रेस्ट"),
+    (r"\bgRPC\b", "जी आर पी सी"),
+    (r"\bJWT\b", "जे डब्ल्यू टी"),
+)
+
+
+def _fix_hinglish_tts_pronunciation(text: str, voice_name: str) -> str:
+    """Convert colliding English words to phonetic Devanagari for Hindi TTS voices only."""
+    if not voice_name.lower().startswith("hi-"):
+        return text
+    out = text
+    for pattern, repl in _HINGLISH_TTS_PHONETICS:
+        out = re.sub(pattern, repl, out, flags=re.IGNORECASE if repl in ("यूज़", "यूज़्ड", "यूज़िंग", "यूज़र", "यूज़र्स", "केस", "केसेस", "बेस", "रेट", "कोड", "डेटा", "टाइम", "नेम", "सेम", "स्केल", "स्केलेबल", "लोड", "नोड", "नोड्स", "पाथ", "मोड", "लाइन", "रूल", "साइज़", "टाइप", "फ़्लो", "हैश", "हैशिंग", "कैश", "कैशिंग", "क्यू", "स्टैक", "हीप", "की", "कीज़", "स्टेट", "स्पेस", "स्टोर", "नोट", "नोट्स", "सेव", "शेयर", "ट्रेड ऑफ़", "ट्रेड ऑफ़्स", "वर्सेस") else 0)
+    return out
+
+
 async def _synth_tts_with_retry(text: str, voice: str, out_mp3: Path, rate: str = AUTOPILOT_RATE) -> None:
+    spoken_text = _fix_hinglish_tts_pronunciation(text, voice)
     last_err: Exception | None = None
     for attempt in range(5):
         try:
-            await edge_tts.Communicate(text, voice, rate=rate).save(str(out_mp3))
+            await edge_tts.Communicate(spoken_text, voice, rate=rate).save(str(out_mp3))
             if out_mp3.exists() and out_mp3.stat().st_size > 800:
                 return
         except Exception as exc:

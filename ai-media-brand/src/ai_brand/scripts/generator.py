@@ -78,7 +78,7 @@ STRICT GROUNDING & RETENTION RULES:
 10. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving clean negative space. Zero HUD clutter or '//' separators.
 11. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
 12. Populate `bilingual_lines` (10-16 crisp short beats covering the full narration) where each item has:
-    - `tts_hindi`: natural spoken Hindi in Devanagari with English technical terms kept in Latin (for edge-tts `hi-IN-MadhurNeural`).
+    - `tts_hindi`: natural spoken Hindi in Devanagari. CRITICAL: For any English word that collides with a Hindi word (e.g. "use" → write "यूज़" NOT "use", otherwise TTS reads it as "उसे"; "case" → "केस"; "base" → "बेस"; "user" → "यूज़र"; "key" → "की"; "cache" → "कैश"; "data" → "डेटा"; "or" → "या"/"और"), write it in **phonetic Devanagari** inside `tts_hindi` so `hi-IN-MadhurNeural` pronounces it correctly as Hinglish! Keep on-screen `hinglish` in clean Roman script.
     - `hinglish`: verbatim Roman Hinglish primary caption (<=6 words per beat, matching spoken audio 1:1).
     - `english`: complete, accurate English translation of that exact beat.
     - `keywords`: 1-3 key English technical terms in `hinglish` to highlight in mint.
