@@ -2,8 +2,8 @@ name: Publish Due Scheduled Reels
 
 on:
   schedule:
-    # Lightweight publisher runs every 20 minutes (no Node/Remotion/FFmpeg needed)
-    - cron: "*/20 * * * *"
+    # Lightweight publisher runs every 15 minutes (no Node/Remotion/FFmpeg needed)
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 concurrency:

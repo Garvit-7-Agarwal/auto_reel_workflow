@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import secrets
 import shutil
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,6 +67,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     """Create and configure the Dashboard FastAPI application."""
     app = FastAPI(title="AI Media Brand Control Dashboard", version="0.1.0")
     db_cache: dict[str, Database] = {}
+    publish_lock = threading.Lock()
 
     def _get_settings() -> Settings:
         return custom_settings or get_settings()
@@ -76,6 +79,33 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             db = Database.from_settings(settings)
             db_cache[key] = db
         return db
+
+    def _start_builtin_scheduler() -> None:
+        """Built-in 5-minute backup scheduler so missed GitHub Actions crons never stall Reels."""
+        if custom_settings is not None:
+            return
+
+        def _loop() -> None:
+            time.sleep(20)
+            while True:
+                try:
+                    settings = _get_settings()
+                    if settings.meta_access_token.strip() and settings.meta_ig_user_id.strip():
+                        if publish_lock.acquire(blocking=False):
+                            try:
+                                db = _get_db(settings)
+                                res = publish_due_reels(settings, db)
+                                if res.get("published"):
+                                    collect_insights_for_published(settings, db)
+                            finally:
+                                publish_lock.release()
+                except Exception:
+                    pass
+                time.sleep(300)
+
+        threading.Thread(target=_loop, daemon=True, name="ig-due-scheduler").start()
+
+    _start_builtin_scheduler()
 
     def _require_auth(
         credentials: HTTPBasicCredentials | None = Depends(security),
