@@ -9,11 +9,19 @@ from pydantic import BaseModel, Field
 
 
 class SourceCategory(str, Enum):
+    # Legacy AI media brand categories (preserved for existing Supabase/SQLite rows)
     AI_LAB = "ai_lab"
     OPEN_SOURCE = "open_source"
     RESEARCH = "research"
     TOOLS_NEWS = "tools_news"
     INDIA_AI = "india_ai"
+    # IT Placement Interview Platform categories
+    DSA_CODING = "dsa_coding"
+    AI_ML = "ai_ml"
+    SYSTEM_DESIGN = "system_design"
+    SOFTWARE_DEV = "software_dev"
+    CS_FUNDAMENTALS = "cs_fundamentals"
+    PLACEMENT_PREP = "placement_prep"
 
 
 class TopicStatus(str, Enum):
@@ -71,6 +79,9 @@ class VerificationResult(BaseModel):
     availability: str = "unknown"       # e.g. available_now, announced, research_paper, waitlist
     pricing_tier: str = "unknown"       # e.g. free_open_source, free_tier, paid, unknown
     india_relevance_note: str = ""
+    evidence_type: str = "general_interview_prep"  # verified_company_experience | general_interview_prep | tech_career_update
+    company_tags: list[str] = Field(default_factory=list)
+    interview_pattern: str = ""
     claims_notes: list[str] = Field(default_factory=list)
     rejection_reason: str | None = None
 

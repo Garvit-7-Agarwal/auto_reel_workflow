@@ -14,6 +14,7 @@ import feedparser
 import httpx
 
 from ai_brand.models import SourceCategory, TopicCandidate
+from ai_brand.research.placement_bank import get_curated_placement_candidates
 
 USER_AGENT = "AIMediaBrandResearch/0.1 (official-rss-and-api-discovery)"
 
@@ -368,6 +369,108 @@ def fetch_arxiv_ai_papers(
     return items
 
 
+def fetch_hn_interview_discussions(
+    client: httpx.Client,
+    limit: int = 10,
+) -> list[TopicCandidate]:
+    """Fetch real recent interview / system design / placement discussions from Hacker News Algolia API."""
+    queries = (
+        ("system design interview", SourceCategory.SYSTEM_DESIGN, "HLD / Architecture"),
+        ("software engineer interview experience", SourceCategory.PLACEMENT_PREP, "Interview Experience"),
+        ("LLM RAG AI interview", SourceCategory.AI_ML, "AI / LLM Design"),
+    )
+    items: list[TopicCandidate] = []
+    seen: set[str] = set()
+    per_q = max(3, limit // len(queries))
+    for query, cat, pattern in queries:
+        resp = client.get(
+            "https://hn.algolia.com/api/v1/search_by_date",
+            params={"query": query, "tags": "story", "hitsPerPage": per_q},
+        )
+        resp.raise_for_status()
+        for hit in resp.json().get("hits", []):
+            title = _clean_text(hit.get("title") or "", max_len=240)
+            url = (hit.get("url") or "").strip() or (
+                f"https://news.ycombinator.com/item?id={hit.get('objectID')}"
+            )
+            if not title or url in seen:
+                continue
+            seen.add(url)
+            pub_dt = _parse_datetime(hit.get("created_at"))
+            points = int(hit.get("points") or 0)
+            comments = int(hit.get("num_comments") or 0)
+            items.append(
+                TopicCandidate(
+                    source_id="hn_interview_discussions",
+                    source_name="Hacker News Discussions",
+                    category=cat,
+                    title=title,
+                    url=url,
+                    published_at=pub_dt,
+                    summary=f"Community engineering discussion ({points} points, {comments} comments).",
+                    raw_metadata={
+                        "upvotes": points,
+                        "comments": comments,
+                        "interview_pattern": pattern,
+                    },
+                )
+            )
+    return items[:limit]
+
+
+def fetch_github_interview_repos(
+    client: httpx.Client,
+    github_token: str = "",
+    limit: int = 8,
+) -> list[TopicCandidate]:
+    """Fetch popular open-source DSA / System Design / Interview prep repos via GitHub API."""
+    headers = {"Accept": "application/vnd.github+json"}
+    if github_token.strip():
+        headers["Authorization"] = f"Bearer {github_token.strip()}"
+    resp = client.get(
+        "https://api.github.com/search/repositories",
+        params={
+            "q": "system-design OR coding-interview OR dsa-interview pushed:>2026-01-01",
+            "sort": "stars",
+            "order": "desc",
+            "per_page": limit,
+        },
+        headers=headers,
+    )
+    resp.raise_for_status()
+    items: list[TopicCandidate] = []
+    for repo in resp.json().get("items", []):
+        title = _clean_text(repo.get("full_name") or "", max_len=140)
+        url = (repo.get("html_url") or "").strip()
+        desc = _clean_text(repo.get("description") or "", max_len=500)
+        blob = f"{title} {desc}".lower()
+        if "system" in blob or "design" in blob:
+            cat = SourceCategory.SYSTEM_DESIGN
+        elif "dsa" in blob or "leetcode" in blob or "algorithm" in blob:
+            cat = SourceCategory.DSA_CODING
+        else:
+            cat = SourceCategory.PLACEMENT_PREP
+        if title and url:
+            items.append(
+                TopicCandidate(
+                    source_id="github_interview_repos",
+                    source_name="GitHub Interview Repos",
+                    category=cat,
+                    title=f"Interview Resource: {title}",
+                    url=url,
+                    published_at=_parse_datetime(repo.get("pushed_at")),
+                    summary=desc or "Open-source interview preparation repository.",
+                    raw_metadata={
+                        "stars": int(repo.get("stargazers_count") or 0),
+                        "evergreen": True,
+                        "evidence_type": "general_interview_prep",
+                        "interview_pattern": "Open-Source Prep",
+                    },
+                )
+            )
+    return items
+
+
 def discover_all_candidates(
     timeout_seconds: float = 12.0,
     github_token: str = "",
@@ -377,6 +480,14 @@ def discover_all_candidates(
     errors: list[str] = []
     queried = 0
     succeeded = 0
+
+    # 1. Verified evergreen IT Placement concept bank (always reliable, $0, zero fabricated claims)
+    queried += 1
+    try:
+        candidates.extend(get_curated_placement_candidates(limit=21))
+        succeeded += 1
+    except Exception as exc:
+        errors.append(f"placement_curated_bank: {exc}")
 
     with httpx.Client(
         timeout=timeout_seconds,
@@ -392,6 +503,8 @@ def discover_all_candidates(
                 errors.append(f"{src.source_id}: {exc}")
 
         api_fetchers: list[tuple[str, Callable[[], list[TopicCandidate]]]] = [
+            ("hn_interview_discussions", lambda: fetch_hn_interview_discussions(client)),
+            ("github_interview_repos", lambda: fetch_github_interview_repos(client, github_token=github_token)),
             ("huggingface_daily_papers", lambda: fetch_huggingface_daily_papers(client)),
             ("huggingface_trending_spaces", lambda: fetch_huggingface_trending_spaces(client)),
             ("github_trending_ai", lambda: fetch_github_trending_ai(client, github_token=github_token)),

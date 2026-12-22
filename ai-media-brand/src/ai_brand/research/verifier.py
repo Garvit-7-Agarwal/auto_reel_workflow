@@ -29,6 +29,25 @@ CLICKBAIT_PATTERNS = (
     "1000x",
     "secret trick",
     "miracle",
+    "100% guaranteed placement",
+    "guaranteed faang",
+    "leaked interview question",
+)
+
+KNOWN_COMPANIES = (
+    "google", "amazon", "microsoft", "meta", "apple", "netflix", "uber",
+    "atlassian", "adobe", "goldman sachs", "flipkart", "swiggy", "zomato",
+    "razorpay", "phonepe", "paytm", "tcs", "infosys", "wipro", "accenture",
+    "oracle", "salesforce", "nvidia", "openai", "anthropic", "stripe",
+)
+
+PLACEMENT_CATEGORIES = (
+    SourceCategory.DSA_CODING,
+    SourceCategory.AI_ML,
+    SourceCategory.SYSTEM_DESIGN,
+    SourceCategory.SOFTWARE_DEV,
+    SourceCategory.CS_FUNDAMENTALS,
+    SourceCategory.PLACEMENT_PREP,
 )
 
 UNSAFE_OR_LOW_VALUE_PATTERNS = (
@@ -139,9 +158,10 @@ def verify_candidate(
         if is_live and resolved and "news.google.com" not in urlparse(resolved).netloc:
             canonical = canonicalize_url(resolved)
 
+    is_evergreen = bool(candidate.raw_metadata.get("evergreen"))
     age_days: float | None = None
     is_fresh = True
-    if candidate.published_at is not None:
+    if candidate.published_at is not None and not is_evergreen:
         pub = (
             candidate.published_at
             if candidate.published_at.tzinfo
@@ -219,9 +239,38 @@ def verify_candidate(
     else:
         india_note = "General global AI update."
 
+    # Honest evidence classification: ONLY mark verified_company_experience when a real external
+    # source explicitly discusses a company interview experience (never fabricated).
+    company_hits = sorted({c.title() for c in KNOWN_COMPANIES if c in text_blob})
+    explicit_ev = str(candidate.raw_metadata.get("evidence_type") or "").strip()
+    if explicit_ev in ("verified_company_experience", "general_interview_prep", "tech_career_update"):
+        evidence_type = explicit_ev
+    elif company_hits and any(k in text_blob for k in ("interview experience", "asked at", "interview loop", "onsite")):
+        evidence_type = "verified_company_experience"
+    elif candidate.category in PLACEMENT_CATEGORIES or any(
+        k in text_blob for k in ("interview", "dsa", "system design", "dbms", "operating system", "placement", "leetcode")
+    ):
+        evidence_type = "general_interview_prep"
+    else:
+        evidence_type = "tech_career_update"
+
+    interview_pattern = str(candidate.raw_metadata.get("interview_pattern") or "").strip()
+    if not interview_pattern:
+        pattern_map = {
+            SourceCategory.DSA_CODING: "Coding / DSA",
+            SourceCategory.SYSTEM_DESIGN: "HLD / Architecture",
+            SourceCategory.AI_ML: "AI / LLM Design",
+            SourceCategory.SOFTWARE_DEV: "Software Engineering",
+            SourceCategory.CS_FUNDAMENTALS: "CS Fundamentals",
+            SourceCategory.PLACEMENT_PREP: "Placement / HR",
+        }
+        interview_pattern = pattern_map.get(candidate.category, "Tech Career Update")
+
     claims_notes = [
         f"Original source: {candidate.source_name}",
-        f"Published age: {age_days} days" if age_days is not None else "Published date not provided in feed",
+        f"Evidence type: {evidence_type}",
+        f"Pattern: {interview_pattern}",
+        f"Published age: {age_days} days" if age_days is not None else "Evergreen verified concept",
         f"Availability: {availability}; Pricing signal: {pricing_tier}",
     ]
 
@@ -234,5 +283,8 @@ def verify_candidate(
         availability=availability,
         pricing_tier=pricing_tier,
         india_relevance_note=india_note,
+        evidence_type=evidence_type,
+        company_tags=company_hits[:4] if evidence_type == "verified_company_experience" else [],
+        interview_pattern=interview_pattern,
         claims_notes=claims_notes,
     )

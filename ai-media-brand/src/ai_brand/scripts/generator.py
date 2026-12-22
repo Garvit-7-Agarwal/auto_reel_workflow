@@ -33,13 +33,20 @@ STORYTELLING_STRUCTURES = (
 
 
 def build_script_prompt(topic: VerifiedTopic, source_text: str) -> str:
-    """Build a strictly grounded prompt focused on retention, clarity, and visual storytelling."""
-    return f"""You are writing and storyboarding a high-retention vertical Instagram Reel / YouTube Short for a beginner-friendly AI media brand.
+    """Build a strictly grounded IT Placement Interview prompt focused on retention & clarity."""
+    company_note = (
+        f"Verified company context: {', '.join(topic.verification.company_tags)} (from source URL only)"
+        if topic.verification.evidence_type == "verified_company_experience" and topic.verification.company_tags
+        else "General IT placement interview preparation (DO NOT claim a specific company asked this unless present in verified source)"
+    )
+    return f"""You are writing and storyboarding a high-retention vertical Instagram Reel / YouTube Short for an **IT Placement Interview Preparation** platform helping software engineering students and job seekers crack technical interviews.
 
 TOPIC METADATA:
 - Title: {topic.title}
 - Source: {topic.source_name}
 - Category: {topic.category.value}
+- Interview Pattern: {topic.verification.interview_pattern or "Technical Interview"}
+- Evidence Type: {topic.verification.evidence_type} ({company_note})
 - Verified URL: {topic.canonical_url}
 - Availability: {topic.verification.availability}
 - Pricing Signal: {topic.verification.pricing_tier}
@@ -52,23 +59,24 @@ VERIFIED SOURCE CONTENT (USE ONLY FACTS FOUND HERE OR IN TOPIC METADATA ABOVE):
 \"\"\"
 
 STRICT GROUNDING & RETENTION RULES:
-1. NEVER invent statistics, benchmarks, percentages, release dates, pricing, or unverified features.
-2. FIRST 3 SECONDS ARE CRITICAL: Scene 1 MUST be a 2.2-3.2 second curiosity hook (bold factual question, surprising verified output, or sharp before-vs-after contrast)—NO slow intro or "Hey guys".
-3. Choose the best narrative_structure from: {", ".join(STORYTELLING_STRUCTURES)}. Vary storytelling across topics—whenever possible, show the result before explaining how it works.
-4. Pace scenes purposefully (aim for 7-12 scenes of 2.0s to 4.5s each—never let one visual animation sit unchanged past 5 seconds). Keep narration conversational, energetic, simple English (~130-210 words when depth justifies it, shorter if simple; never pad).
-5. End with a natural, memorable 2-3 second payoff CTA grounded in practical value.
-6. Pick ONE voice_name (exact ID only, e.g. "en-US-AndrewMultilingualNeural") from:
+1. NEVER invent statistics, benchmarks, percentages, release dates, pricing, or fake company-specific interview experiences.
+2. Clearly distinguish verified company interview questions from general interview-preparation concepts.
+3. FIRST 3 SECONDS ARE CRITICAL: Scene 1 MUST be a 2.2-3.2 second interview hook (relatable trap, surprising tradeoff, or sharp naive-vs-optimal contrast)—NO slow intro or "Hey guys".
+4. Choose the best narrative_structure from: {", ".join(STORYTELLING_STRUCTURES)}. Favor: Hook -> Naive approach (why candidates fail) -> Simple real-world analogy -> Core mechanism/code -> Exact interview keywords to say out loud -> Memorable CTA.
+5. Pace scenes purposefully (aim for 7-12 scenes of 2.0s to 4.5s each—never let one visual animation sit unchanged past 5 seconds). Keep narration conversational, energetic, beginner-friendly (~130-210 words when depth justifies it, shorter if simple; never pad).
+6. End with a natural, memorable 2-3 second payoff CTA (e.g. a follow-up interview question to answer in comments + save for interview prep).
+7. Pick ONE voice_name (exact ID only, e.g. "en-US-AndrewMultilingualNeural") from:
    {", ".join(AVAILABLE_FREE_VOICES)}
-   (Use an Indian English voice when the story focuses on India or Indian audiences.)
-7. Pick a topic-appropriate visual_style_direction from (vary across topics):
+   (Use an Indian English voice when appropriate for Indian placement audiences.)
+8. Pick a topic-appropriate visual_style_direction from (vary across topics):
    {", ".join(STYLE_DIRECTIONS)}
-8. Per scene, design visual variety—never repeat consecutive identical animations:
+9. Per scene, design visual variety—never repeat consecutive identical animations:
    - Never request the creator's personal face/avatar.
-   - Use visual_asset_type thoughtfully (product_screenshot/screen_recording first when real UI exists, then motion_diagram, code_walkthrough, ai_illustration for tactile 3D metaphors, or b_roll when it matches scene mood).
+   - Use visual_asset_type thoughtfully (motion_diagram / code_walkthrough for DSA, System Design, CS Fundamentals; product_screenshot/screen_recording when real UI exists; ai_illustration for clean analogies).
    - Set motion_preset (e.g. kinetic_mask_hook, cursor_click_demo, split_comparison, odometer_caliper, packet_flow, code_spotlight, tactile_3d_showcase, ken_burns_push) and visual_mood (energetic, focused, warm, dramatic, clean).
-   - If the source provides a genuine verified metric/number, put it concisely in hero_metric (e.g. "10x", "$0"); if comparing before vs after, set comparison_pair (2 short labels); if showing typing/UI prompt, set interaction_prompt to a truthful realistic example.
-9. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving 60-70% clean negative space. Zero HUD bars or '//' separators.
-10. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
+   - If comparing naive vs optimal, set comparison_pair (2 short labels); if showing a verified metric/complexity (e.g. "O(log n)", "4 reads", "80%"), put it concisely in hero_metric.
+10. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving clean negative space. Zero HUD clutter or '//' separators.
+11. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
 """
 
 

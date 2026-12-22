@@ -59,7 +59,17 @@ def score_topic(
     meta = candidate.raw_metadata
 
     # 1. Current relevance (0..20)
-    if verification.age_days is None:
+    is_placement_cat = candidate.category in (
+        SourceCategory.DSA_CODING,
+        SourceCategory.AI_ML,
+        SourceCategory.SYSTEM_DESIGN,
+        SourceCategory.SOFTWARE_DEV,
+        SourceCategory.CS_FUNDAMENTALS,
+        SourceCategory.PLACEMENT_PREP,
+    )
+    if candidate.raw_metadata.get("evergreen") and is_placement_cat:
+        relevance = 18.0
+    elif verification.age_days is None:
         relevance = 12.0
     elif verification.age_days <= 2.0:
         relevance = 20.0
@@ -74,7 +84,9 @@ def score_topic(
     usefulness = 10.0
     if verification.pricing_tier in ("free_open_source", "free_tier_available"):
         usefulness += 5.0
-    if any(k in text_blob for k in ("tutorial", "guide", "workflow", "api", "agent", "cli", "demo", "build")):
+    if is_placement_cat:
+        usefulness += 6.0
+    if any(k in text_blob for k in ("tutorial", "guide", "workflow", "api", "agent", "cli", "demo", "build", "interview", "explained", "vs")):
         usefulness += 5.0
     usefulness = min(usefulness, 20.0)
 
@@ -87,21 +99,25 @@ def score_topic(
         trending = 15.0
     elif stars >= 500 or upvotes >= 15 or likes >= 50:
         trending = 12.0
-    elif candidate.category == SourceCategory.AI_LAB:
+    elif candidate.category in (SourceCategory.AI_LAB, SourceCategory.SYSTEM_DESIGN, SourceCategory.DSA_CODING):
         trending = 13.0
+    elif is_placement_cat:
+        trending = 12.0
 
     # 4. Novelty (0..15)
     novelty = 9.0
-    if any(k in text_blob for k in ("introducing", "launch", "release", "announcing", "open-source", "v2", "v3", "v4")):
+    if any(k in text_blob for k in ("introducing", "launch", "release", "announcing", "open-source", "v2", "v3", "v4", "vs", "why")):
         novelty += 5.0
     if candidate.category == SourceCategory.AI_LAB:
         novelty = min(novelty + 1.0, 15.0)
     novelty = min(novelty, 15.0)
 
-    # 5. India relevance (0..15)
+    # 5. India relevance (0..15) — Indian IT placement aspirants strongly benefit from DSA/SD/CS/Placement prep
     india_score = 4.0
     if candidate.category == SourceCategory.INDIA_AI or "direct india relevance" in verification.india_relevance_note.lower():
         india_score = 15.0
+    elif is_placement_cat:
+        india_score = 13.0
     elif verification.pricing_tier in ("free_open_source", "free_tier_available"):
         india_score = 10.0
 
@@ -111,8 +127,11 @@ def score_topic(
     ):
         visual = 14.0
         suggested_format = "screen_demo_plus_motion"
-    elif candidate.category == SourceCategory.OPEN_SOURCE:
-        visual = 12.0
+    elif candidate.category in (SourceCategory.SYSTEM_DESIGN, SourceCategory.CS_FUNDAMENTALS):
+        visual = 14.0
+        suggested_format = "animated_diagram_storytelling"
+    elif candidate.category in (SourceCategory.OPEN_SOURCE, SourceCategory.DSA_CODING, SourceCategory.SOFTWARE_DEV):
+        visual = 13.0
         suggested_format = "code_walkthrough_and_diagram"
     elif candidate.category == SourceCategory.RESEARCH:
         visual = 10.0

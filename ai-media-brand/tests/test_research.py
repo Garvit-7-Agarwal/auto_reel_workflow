@@ -115,3 +115,53 @@ def test_sqlite_persistence_and_selection(tmp_path: Path) -> None:
     selected = db.select_top_candidates(limit=5)
     assert len(selected) == 1
     assert selected[0].status == TopicStatus.SELECTED
+
+
+def test_placement_bank_covers_all_six_categories_and_no_fake_companies() -> None:
+    from ai_brand.research.placement_bank import get_curated_placement_candidates
+
+    items = get_curated_placement_candidates(limit=30)
+    cats = {c.category for c in items}
+    expected = {
+        SourceCategory.DSA_CODING,
+        SourceCategory.AI_ML,
+        SourceCategory.SYSTEM_DESIGN,
+        SourceCategory.SOFTWARE_DEV,
+        SourceCategory.CS_FUNDAMENTALS,
+        SourceCategory.PLACEMENT_PREP,
+    }
+    assert expected.issubset(cats)
+    for cand in items:
+        ver = verify_candidate(cand, check_remote_url=False)
+        assert ver.rejection_reason is None
+        assert ver.evidence_type == "general_interview_prep"
+        assert ver.company_tags == []
+        scores, _ = score_topic(cand, ver)
+        assert scores.total >= 65.0
+
+
+def test_verified_company_experience_and_fake_guarantee_rejection() -> None:
+    real_post = TopicCandidate(
+        source_id="hn_interview_discussions",
+        source_name="Hacker News Discussions",
+        category=SourceCategory.PLACEMENT_PREP,
+        title="My Amazon Software Engineer interview experience and system design round",
+        url="https://news.ycombinator.com/item?id=99999999",
+        published_at=datetime.now(timezone.utc),
+        summary="Detailed breakdown of what was asked at Amazon onsite interview loop.",
+    )
+    ver_real = verify_candidate(real_post, check_remote_url=False)
+    assert ver_real.evidence_type == "verified_company_experience"
+    assert "Amazon" in ver_real.company_tags
+
+    fake_bait = TopicCandidate(
+        source_id="hn_interview_discussions",
+        source_name="Hacker News Discussions",
+        category=SourceCategory.PLACEMENT_PREP,
+        title="100% guaranteed placement with these leaked interview question notes",
+        url="https://example.com/fake",
+        published_at=datetime.now(timezone.utc),
+        summary="Guaranteed FAANG offer.",
+    )
+    ver_fake = verify_candidate(fake_bait, check_remote_url=False)
+    assert ver_fake.rejection_reason == "clickbait_language_detected"

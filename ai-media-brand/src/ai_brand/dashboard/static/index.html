@@ -3,30 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Media Brand — Control Dashboard</title>
+  <title>IT Placement AI — Control Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
   <style>
     :root {
-      --bg: #f6f7f9;
-      --card: #ffffff;
-      --text: #11151c;
-      --muted: #646b78;
-      --border: #e5e7eb;
-      --accent: #0055ff;
-      --green: #059669;
-      --red: #dc2626;
-      --amber: #d97706;
+      color-scheme: dark;
+      --bg: #05070a;
+      --card: #0c1116;
+      --card-elev: #121921;
+      --text: #eef2f6;
+      --muted: #8b98a5;
+      --border: #1e2932;
+      --accent: #30c090;
+      --accent-hover: #48e0b0;
+      --cyan: #48c0d8;
+      --green: #3ddc84;
+      --red: #f06048;
+      --amber: #f0a830;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(900px 420px at 18% -8%, rgba(48, 192, 144, 0.10), transparent 65%),
+        radial-gradient(700px 360px at 88% 0%, rgba(72, 192, 216, 0.08), transparent 60%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
+      min-height: 100vh;
     }
+    a { color: var(--cyan); }
+    a:hover { color: var(--accent-hover); }
     header {
-      background: var(--card);
+      background: rgba(12, 17, 22, 0.86);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 16px 28px;
       display: flex;
@@ -38,40 +49,47 @@
       top: 0;
       z-index: 20;
     }
-    .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { font-size: 19px; font-weight: 800; letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #ffffff; }
     .brand .dot { color: var(--accent); }
     .pill {
       display: inline-block;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
-      background: #eef2ff;
-      color: var(--accent);
+      letter-spacing: 0.04em;
+      background: rgba(72, 192, 216, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(72, 192, 216, 0.28);
     }
-    .pill.ok { background: #ecfdf5; color: var(--green); }
-    .pill.warn { background: #fffbeb; color: var(--amber); }
-    .pill.bad { background: #fef2f2; color: var(--red); }
+    .pill.ok { background: rgba(61, 220, 132, 0.12); color: var(--green); border-color: rgba(61, 220, 132, 0.30); }
+    .pill.warn { background: rgba(240, 168, 48, 0.12); color: var(--amber); border-color: rgba(240, 168, 48, 0.30); }
+    .pill.bad { background: rgba(240, 96, 72, 0.12); color: var(--red); border-color: rgba(240, 96, 72, 0.30); }
     nav {
       display: flex;
       gap: 8px;
-      padding: 14px 28px 0;
+      padding: 16px 28px 0;
       flex-wrap: wrap;
+      max-width: 1280px;
+      margin: 0 auto;
     }
     .tab-btn {
       border: 1px solid var(--border);
       background: var(--card);
-      padding: 8px 16px;
+      padding: 9px 16px;
       border-radius: 10px;
       cursor: pointer;
       font-weight: 600;
       font-size: 14px;
       color: var(--muted);
+      transition: all 0.15s ease;
     }
+    .tab-btn:hover { color: var(--text); border-color: #2f404c; }
     .tab-btn.active {
-      background: var(--text);
-      color: #ffffff;
-      border-color: var(--text);
+      background: rgba(48, 192, 144, 0.16);
+      color: var(--accent-hover);
+      border-color: rgba(48, 192, 144, 0.55);
+      box-shadow: 0 0 18px rgba(48, 192, 144, 0.16);
     }
     main { padding: 20px 28px 60px; max-width: 1280px; margin: 0 auto; }
     .grid {
@@ -90,62 +108,69 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 18px 20px;
-      box-shadow: 0 4px 16px rgba(17, 21, 28, 0.03);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
       margin-bottom: 16px;
     }
-    .stat-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .stat-value { font-size: 28px; font-weight: 800; margin-top: 6px; letter-spacing: -0.03em; }
+    .stat-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .stat-value { font-size: 28px; font-weight: 800; margin-top: 6px; letter-spacing: -0.03em; color: #ffffff; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    button.btn {
+    button.btn, a.btn {
       background: var(--accent);
-      color: #fff;
+      color: #03120c;
       border: none;
       border-radius: 10px;
       padding: 9px 15px;
-      font-weight: 600;
+      font-weight: 700;
       font-size: 13px;
       cursor: pointer;
-      transition: opacity 0.15s ease;
+      transition: all 0.15s ease;
     }
-    button.btn.secondary { background: #eef1f5; color: var(--text); }
-    button.btn.green { background: var(--green); }
-    button.btn.red { background: var(--red); }
-    button.btn.dark { background: var(--text); }
+    button.btn:hover:not(:disabled), a.btn:hover { background: var(--accent-hover); }
+    button.btn.secondary { background: var(--card-elev); color: var(--text); border: 1px solid var(--border); }
+    button.btn.secondary:hover:not(:disabled) { border-color: #354754; background: #18212b; }
+    button.btn.green { background: var(--green); color: #04130b; }
+    button.btn.red { background: var(--red); color: #ffffff; }
+    button.btn.dark { background: #1e2932; color: #ffffff; border: 1px solid #30414f; }
     button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
     input, textarea {
       width: 100%;
-      padding: 9px 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
+      background: #070a0e;
+      color: var(--text);
       font: inherit;
       margin-top: 4px;
       margin-bottom: 12px;
     }
+    input:focus, textarea:focus { outline: none; border-color: rgba(48, 192, 144, 0.65); }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
     .hidden { display: none; }
     .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-    video.reel-player { width: 100%; max-height: 460px; border-radius: 12px; background: #000; }
+    video.reel-player { width: 100%; max-height: 460px; border-radius: 12px; background: #000; border: 1px solid var(--border); }
     .bar-row { margin-bottom: 12px; }
     .bar-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    .bar-track { height: 8px; border-radius: 999px; background: #eef1f5; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+    .bar-track { height: 8px; border-radius: 999px; background: #19222b; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
     .qa-box { font-size: 13px; color: var(--muted); margin: 10px 0 12px; line-height: 1.5; }
-    .qa-issues { background: #fef2f2; color: #991b1b; padding: 8px 10px; border-radius: 10px; font-size: 12px; margin-top: 6px; }
+    .qa-issues { background: rgba(240, 96, 72, 0.12); color: #ffb4a7; border: 1px solid rgba(240, 96, 72, 0.3); padding: 8px 10px; border-radius: 10px; font-size: 12px; margin-top: 6px; }
     #toast {
-      position: fixed; bottom: 20px; right: 20px; background: var(--text); color: #fff;
+      position: fixed; bottom: 20px; right: 20px; background: #16202a; color: #fff;
       padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600;
-      display: none; z-index: 50; box-shadow: 0 12px 30px rgba(0,0,0,0.2); max-width: 420px;
+      display: none; z-index: 50; border: 1px solid var(--border); box-shadow: 0 12px 30px rgba(0,0,0,0.45); max-width: 420px;
     }
-    #toast.err { background: var(--red); }
-    #toast.ok { background: var(--green); }
+    #toast.err { background: var(--red); border-color: var(--red); }
+    #toast.ok { background: #0e3b2a; color: var(--green); border-color: rgba(61, 220, 132, 0.45); }
+    code { background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 6px; color: var(--cyan); }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      AI Media Brand<span class="dot">.</span>
+      IT Placement AI<span class="dot">.</span>
       <span id="status-badge" class="pill ok">ACTIVE</span>
       <span id="autopub-badge" class="pill warn">APPROVAL MODE</span>
     </div>
@@ -357,24 +382,37 @@
       const banner = document.getElementById("cloud-render-banner");
       const wfUrl = ov.github_workflow_url || "https://github.com/Garvit-7-Agarwal/auto_reel_workflow/actions";
       if (ov.github_dispatch_configured) {
-        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:#ecfdf5; border-color:#a7f3d0;"><span style="font-size:14px; color:#065f46;"><strong>1-Click Cloud Render: Ready</strong> — Clicking <em>Render / Regenerate Reel</em> starts that exact script on GitHub Actions automatically.</span><a class="btn green" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open Actions ↗</a></div>`;
+        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:rgba(61,220,132,0.08); border-color:rgba(61,220,132,0.32);"><span style="font-size:14px; color:#b8f5d3;"><strong>1-Click Cloud Render: Ready</strong> — Clicking <em>Render / Regenerate Reel</em> starts that exact script on GitHub Actions automatically.</span><a class="btn green" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open Actions ↗</a></div>`;
       } else {
-        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:#fffbeb; border-color:#fde68a;"><span style="font-size:14px; color:#92400e;"><strong>1-Click Cloud Render Not Linked Yet:</strong> Add <code>GITHUB_TOKEN</code> (Actions: Read &amp; write) in Render → <em>Environment</em> to trigger renders directly from this page, or start a run on GitHub Actions.</span><a class="btn" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open GitHub Actions ↗</a></div>`;
+        banner.innerHTML = `<div class="card row" style="justify-content:space-between; background:rgba(240,168,48,0.09); border-color:rgba(240,168,48,0.32);"><span style="font-size:14px; color:#f9d796;"><strong>1-Click Cloud Render Not Linked Yet:</strong> Add <code>GITHUB_TOKEN</code> (Actions: Read &amp; write) in Render → <em>Environment</em> to trigger renders directly from this page, or start a run on GitHub Actions.</span><a class="btn" style="text-decoration:none" href="${escapeAttr(wfUrl)}" target="_blank">Open GitHub Actions ↗</a></div>`;
       }
     }
 
     function renderTopics(topics) {
-      document.getElementById("topics-tbody").innerHTML = topics.map(t => `
+      document.getElementById("topics-tbody").innerHTML = topics.map(t => {
+        const v = t.verification || {};
+        const evType = v.evidence_type || "general_interview_prep";
+        const evLabel = evType === "verified_company_experience"
+          ? `Verified Co.${(v.company_tags && v.company_tags.length) ? ": " + v.company_tags.join(", ") : ""}`
+          : evType === "general_interview_prep" ? "General Prep" : "Tech Update";
+        const evClass = evType === "verified_company_experience" ? "ok" : evType === "general_interview_prep" ? "" : "warn";
+        const catLabel = (t.category || "").replace(/_/g, " ").toUpperCase();
+        return `
         <tr>
           <td><strong>${t.total_score.toFixed(1)}</strong></td>
           <td><span class="pill ${t.status === 'selected' ? 'ok' : t.status === 'rejected' ? 'bad' : ''}">${escapeHtml(t.status)}</span></td>
           <td>
             <strong>${escapeHtml(t.title)}</strong><br/>
-            <small style="color:var(--muted)">${escapeHtml(t.verification.india_relevance_note || "")}</small>
+            <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="pill">${escapeHtml(catLabel)}</span>
+              <span class="pill ${evClass}">${escapeHtml(evLabel)}</span>
+              ${v.interview_pattern ? `<span class="pill warn">${escapeHtml(v.interview_pattern)}</span>` : ""}
+            </div>
+            <small style="color:var(--muted); display:block; margin-top:4px;">${escapeHtml(v.india_relevance_note || "")}</small>
           </td>
           <td><a href="${escapeAttr(t.canonical_url)}" target="_blank">${escapeHtml(t.source_name)}</a></td>
-        </tr>
-      `).join("");
+        </tr>`;
+      }).join("");
     }
 
     function renderScripts(scripts) {
