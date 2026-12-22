@@ -208,6 +208,11 @@ export const AutopilotReel: React.FC<{ manifest: any }> = ({ manifest }) => {
                 props={s.props ?? {}}
                 cues={s.cues ?? []}
                 chunkStart={chunkStart}
+                words={
+                  phrases
+                    .filter((p) => p.start_s >= a - 0.1 && p.end_s <= hardEnd + 0.15)
+                    .flatMap((p) => p.words ?? [])
+                }
                 now={t}
                 accent={accent}
               />

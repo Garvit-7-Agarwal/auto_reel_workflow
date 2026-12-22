@@ -955,13 +955,16 @@ export const TermTag: React.FC<any> = ({ t, dur, props }) => (
 );
 
 // 1. FLOW DIAGRAM: animated architecture nodes with glowing travelling packets
-export const FlowDiagramScene: React.FC<any> = ({ t, dur, props, accent }) => {
+export const FlowDiagramScene: React.FC<any> = ({ t, dur, props, accent, words }) => {
   const nodes: string[] = (props.nodes && props.nodes.length >= 2) ? props.nodes.slice(0, 4) : ["Client", "Load Balancer", "Cache", "Database"];
   const n = nodes.length;
   const startY = 540;
   const gapY = Math.min(165, 480 / Math.max(n - 1, 1));
-  const activeIdx = Math.min(n - 1, Math.floor((t / Math.max(dur, 1)) * (n + 0.6)));
-  const pktProg = (t * 0.85) % 1;
+  const wordProg = words && words.length > 0
+    ? Math.min(1, words.filter((w: any) => (t + (words[0]?.start_s ?? 0)) >= w.start_s).length / Math.max(words.length, 1))
+    : Math.min(1, t / Math.max(dur, 1));
+  const activeIdx = Math.min(n - 1, Math.floor(wordProg * n));
+  const pktProg = (t * 0.95) % 1;
   const pktY = startY + pktProg * gapY * (n - 1);
 
   return (
@@ -1089,9 +1092,12 @@ export const FlashcardDeckScene: React.FC<any> = ({ t, dur, props, accent }) => 
 };
 
 // 4. CHECKLIST REVEAL: crisp animated items checking off one by one
-export const ChecklistRevealScene: React.FC<any> = ({ t, dur, props, accent }) => {
+export const ChecklistRevealScene: React.FC<any> = ({ t, dur, props, accent, words }) => {
   const items: string[] = (props.items && props.items.length ? props.items : ["Clarify requirements", "Estimate scale", "Design API & DB", "Handle trade-offs"]).slice(0, 4);
-  const step = Math.max(0.32, (dur * 0.7) / Math.max(items.length, 1));
+  const wordProg = words && words.length > 0
+    ? Math.min(1, words.filter((w: any) => (t + (words[0]?.start_s ?? 0)) >= w.start_s).length / Math.max(words.length, 1))
+    : Math.min(1, t / Math.max(dur, 1));
+  const step = Math.max(0.28, (dur * 0.68) / Math.max(items.length, 1));
   return (
     <div style={{ ...center, top: 530 }}>
       <div style={{ fontFamily: MONO, fontSize: 22, letterSpacing: "0.2em", color: accent, marginBottom: 28 }}>
@@ -1099,7 +1105,8 @@ export const ChecklistRevealScene: React.FC<any> = ({ t, dur, props, accent }) =
       </div>
       <div style={{ width: 820, display: "flex", flexDirection: "column", gap: 20 }}>
         {items.map((item, i) => {
-          const e = ease(t, i * step, i * step + 0.28);
+          const threshold = (i / Math.max(items.length, 1)) * 0.78;
+          const e = words && words.length > 0 ? (wordProg >= threshold ? 1 : ease(t, i * step, i * step + 0.24)) : ease(t, i * step, i * step + 0.28);
           return (
             <div key={`${item}-${i}`} style={{ display: "flex", alignItems: "center", gap: 20, padding: "22px 28px", borderRadius: 20, border: `2px solid ${accent}88`, background: `${accent}10`, opacity: e, transform: `translateX(${(1 - e) * -28}px)` }}>
               <div style={{ width: 42, height: 42, borderRadius: 21, background: accent, color: "#030505", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 24, flexShrink: 0 }}>
