@@ -156,7 +156,8 @@ export const AutopilotReel: React.FC<{ manifest: any }> = ({ manifest }) => {
             : b.chunks[b.chunks.length - 1];
           const e = endChunk?.end_s ?? total;
           const { enterS, exitS } = transitionFor(s.type);
-          const isFinalScene = s.until_chunk === "c21";
+          const lastChunkId = chunks[chunks.length - 1]?.id;
+          const isFinalScene = Boolean(lastChunkId && s.until_chunk === lastChunkId);
 
           if (t < a - 0.02 || (!isFinalScene && t > e + exitS)) return null;
           const Comp = SCENES[s.type];

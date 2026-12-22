@@ -187,7 +187,7 @@ export const HookNumber: React.FC<any> = ({ t, props, accent, chunkStart, now })
 };
 
 // COMPARISON CARDS: side-by-side cards synced to actual narration chunks
-export const ComparisonCards: React.FC<any> = ({ t, props, chunkStart, now }) => {
+export const ComparisonCards: React.FC<any> = ({ t, dur, props, chunkStart, now }) => {
   const secondColor = props.secondIsBad ? C.red : C.green_ok;
   const secondMark = props.secondIsBad ? "🚨" : "✅";
   const cards = [
@@ -199,7 +199,9 @@ export const ComparisonCards: React.FC<any> = ({ t, props, chunkStart, now }) =>
     cards[0].m = "❌";
   }
 
-  const secondAt = chunkStart?.c6 ?? now - t + 4.5;
+  const secondAt =
+    (props.secondChunk && chunkStart?.[props.secondChunk]) ??
+    now - t + Math.min(2.2, Math.max(0.8, (dur || 4) * 0.42));
 
   return (
     <div
