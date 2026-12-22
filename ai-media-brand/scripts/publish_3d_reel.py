@@ -34,7 +34,7 @@ from ai_brand.models import (
     VideoStatus,
 )
 from ai_brand.publishing.meta_client import MetaGraphClient
-from ai_brand.publishing.scheduler import next_available_ist_slot
+from ai_brand.publishing.scheduler import compute_next_ist_slots
 
 
 def main() -> int:
@@ -134,11 +134,16 @@ def main() -> int:
         db.update_video_status(args.slug, VideoStatus.PUBLISHED)
         print(f"LIVE_PUBLISHED: {permalink}")
     else:
-        existing_slots = [p.scheduled_for_ist for p in db.list_publications(limit=50) if p.scheduled_for_ist]
-        slot = next_available_ist_slot(
-            existing_slots=existing_slots,
-            daily_slots=db.get_system_controls().ist_publish_slots,
-        )
+        existing_slots = {
+            p.scheduled_for_ist.isoformat()
+            for p in db.list_publications(limit=50)
+            if p.scheduled_for_ist
+        }
+        slot = compute_next_ist_slots(
+            count=1,
+            slots_hhmm=tuple(db.get_system_controls().ist_publish_slots),
+            occupied_iso_set=existing_slots,
+        )[0]
         db.save_publication(
             PublicationRecord(
                 topic_key=args.slug,

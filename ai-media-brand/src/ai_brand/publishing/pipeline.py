@@ -241,31 +241,96 @@ def publish_due_reels(settings: Settings, db: Database) -> dict[str, object]:
 
     settings.auto_publish_enabled = True
     now_ist = datetime.now(IST)
+    today_ist = now_ist.strftime("%Y-%m-%d")
+    published_today = db.count_published_on_ist_date(today_ist)
+    all_pubs = db.list_publications(limit=50)
+    occupied_slots = {
+        p.scheduled_for_ist.astimezone(IST).isoformat()
+        for p in all_pubs
+        if p.status == PublicationStatus.SCHEDULED and p.scheduled_for_ist is not None
+    }
+    due_pubs = [
+        pub for pub in all_pubs
+        if pub.status == PublicationStatus.SCHEDULED
+        and pub.scheduled_for_ist is not None
+        and pub.scheduled_for_ist.astimezone(IST) <= now_ist
+    ]
+
     published_keys: list[str] = []
+    deferred_keys: list[str] = []
     errors: list[str] = []
-    due_count = 0
-    for pub in db.list_publications(limit=50):
-        if pub.status != PublicationStatus.SCHEDULED or not pub.scheduled_for_ist:
-            continue
-        if pub.scheduled_for_ist.astimezone(IST) <= now_ist:
-            due_count += 1
-            url = pub.public_video_url
-            if not url.startswith("https://") and settings.s3_public_base_url.strip():
-                url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
-            try:
-                rec = publish_reel(
-                    settings=settings,
-                    db=db,
-                    topic_key_prefix=pub.topic_key,
-                    public_video_url=url,
-                    live=True,
+    for pub in due_pubs:
+        # Defer cleanly to the next available future IST slot if today's cap is reached
+        if published_today >= settings.daily_video_target:
+            tomorrow_ref = now_ist.replace(hour=23, minute=59, second=0, microsecond=0)
+            next_slots = compute_next_ist_slots(
+                count=1,
+                slots_hhmm=tuple(ctrl.ist_publish_slots),
+                occupied_iso_set=occupied_slots,
+                now_ist=tomorrow_ref,
+            )
+            if next_slots:
+                new_slot = next_slots[0]
+                occupied_slots.add(new_slot.isoformat())
+                deferred = pub.model_copy(
+                    update={
+                        "scheduled_for_ist": new_slot,
+                        "updated_at": datetime.now(timezone.utc),
+                    }
                 )
-                published_keys.append(rec.topic_key)
-                db.add_log("publishing", f"Auto-published due Reel {rec.topic_key}: {rec.permalink}")
-            except Exception as exc:
-                errors.append(f"{pub.topic_key}: {exc}")
-                db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
-    return {"published": len(published_keys), "due_checked": due_count, "published_keys": published_keys, "errors": errors}
+                db.save_publication(deferred)
+                deferred_keys.append(pub.topic_key)
+                db.add_log(
+                    "publishing",
+                    f"Deferred due Reel {pub.topic_key} to {new_slot.strftime('%Y-%m-%d %H:%M IST')} "
+                    f"(daily IST cap {published_today}/{settings.daily_video_target} reached).",
+                )
+            continue
+
+        url = pub.public_video_url
+        if not url.startswith("https://") and settings.s3_public_base_url.strip():
+            url = f"{settings.s3_public_base_url.rstrip('/')}/reels/{pub.topic_key}.mp4"
+        try:
+            rec = publish_reel(
+                settings=settings,
+                db=db,
+                topic_key_prefix=pub.topic_key,
+                public_video_url=url,
+                live=True,
+            )
+            published_keys.append(rec.topic_key)
+            published_today += 1
+            db.add_log("publishing", f"Auto-published due Reel {rec.topic_key}: {rec.permalink}")
+        except ValueError as exc:
+            msg = str(exc)
+            errors.append(f"{pub.topic_key}: {msg}")
+            if "No rendered video found" in msg or "Rendered MP4 not found on disk" in msg:
+                failed = pub.model_copy(
+                    update={
+                        "status": PublicationStatus.FAILED,
+                        "error_message": msg,
+                        "updated_at": datetime.now(timezone.utc),
+                    }
+                )
+                db.save_publication(failed)
+                db.add_log(
+                    "publishing",
+                    f"Marked {pub.topic_key} FAILED (stopping retry loop): {msg}",
+                    level="ERROR",
+                )
+            else:
+                db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {msg}", level="ERROR")
+        except Exception as exc:
+            errors.append(f"{pub.topic_key}: {exc}")
+            db.add_log("publishing", f"Due publish failed for {pub.topic_key}: {exc}", level="ERROR")
+    return {
+        "published": len(published_keys),
+        "deferred": len(deferred_keys),
+        "due_checked": len(due_pubs),
+        "published_keys": published_keys,
+        "deferred_keys": deferred_keys,
+        "errors": errors,
+    }
 
 
 def _find_video_by_prefix(db: Database, prefix: str) -> VideoBuildRecord:
