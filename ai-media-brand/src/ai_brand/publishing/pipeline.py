@@ -123,8 +123,16 @@ def publish_reel(
     if not qa.passed:
         raise ValueError(f"Video {video.topic_key} failed QA: {qa.issues}")
 
-    # Gate 3: Stale breaking-news guard
-    if topic.published_at is not None:
+    # Gate 3: Stale breaking-news guard (exempt evergreen IT Placement categories)
+    evergreen_categories = {
+        "dsa_coding",
+        "ai_ml",
+        "system_design",
+        "software_dev",
+        "cs_fundamentals",
+        "placement_prep",
+    }
+    if topic.published_at is not None and topic.category.value not in evergreen_categories:
         pub_dt = (
             topic.published_at
             if topic.published_at.tzinfo
@@ -304,7 +312,11 @@ def publish_due_reels(settings: Settings, db: Database) -> dict[str, object]:
         except ValueError as exc:
             msg = str(exc)
             errors.append(f"{pub.topic_key}: {msg}")
-            if "No rendered video found" in msg or "Rendered MP4 not found on disk" in msg:
+            if (
+                "No rendered video found" in msg
+                or "Rendered MP4 not found on disk" in msg
+                or "Blocked outdated news" in msg
+            ):
                 failed = pub.model_copy(
                     update={
                         "status": PublicationStatus.FAILED,
