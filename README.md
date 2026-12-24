@@ -140,10 +140,11 @@ flowchart LR
 
 ## 🌟 Live Published Reels
 
-Published to **`@pvt.__.garvit_`** via the official Meta Instagram Graph API:
+Published to **`@theaitoday`** via the official Meta Instagram Graph API:
 
 | Engine | Reel | Category | Link |
 | :--- | :--- | :--- | :--- |
+| 🧊 **3D Three.js** | **Java OOPs: Method Overloading vs Overriding** | `software_dev` | [Watch on Instagram ↗](https://www.instagram.com/reel/DhS9P5ZhuPa/) |
 | 🧊 **3D Three.js** | **Two Sum: O(N²) → O(N) HashMap** | `dsa_coding` | [Watch on Instagram ↗](https://www.instagram.com/reel/DhShfzhgm-h/) |
 | 🧊 **3D Three.js** | **Binary Search & The Classic Overflow Bug** | `dsa_coding` | [Watch on Instagram ↗](https://www.instagram.com/reel/DhRzNl-Ajf8/) |
 | 🧊 **3D Three.js** | **How B-Tree Indexing Scans 500M Rows in 4 Reads** | `cs_fundamentals` | [Watch on Instagram ↗](https://www.instagram.com/reel/DhQjv72ROgn/) |
