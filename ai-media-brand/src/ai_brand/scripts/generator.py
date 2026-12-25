@@ -10,10 +10,10 @@ from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
 from ai_brand.video.dual_script_tts import ensure_pure_devanagari_beats
 
 AVAILABLE_FREE_VOICES = (
-    "en-US-AndrewMultilingualNeural (energetic, warm male tech narrator)",
-    "en-US-EmmaMultilingualNeural (clear, friendly female explainer)",
-    "en-IN-PrabhatNeural (natural Indian English male narrator)",
-    "en-IN-NeerjaNeural (natural Indian English female narrator)",
+    "hi-IN-MadhurNeural (default Hindi/Hinglish male narrator for pure-Devanagari dual-script beats)",
+    "en-IN-PrabhatNeural (optional Indian English male narrator when no Devanagari beats are used)",
+    "en-IN-NeerjaNeural (optional Indian English female narrator)",
+    "en-US-AndrewMultilingualNeural (optional English male tech narrator)",
 )
 
 STYLE_DIRECTIONS = (
@@ -131,6 +131,8 @@ def generate_script_with_gemini(
             gemini_api_key=api_key,
             gemini_model=primary_model,
         )
+        # Keep displayed voice_name aligned with the actual Hindi neural voice used by dual_script_tts.py
+        payload.voice_name = "hi-IN-MadhurNeural"
         # Ensure narration mirrors caption_hinglish if needed
         if not payload.narration.strip():
             payload.narration = " ".join(b.caption_hinglish for b in payload.beats)

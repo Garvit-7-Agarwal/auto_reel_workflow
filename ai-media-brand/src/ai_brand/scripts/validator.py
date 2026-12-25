@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from google import genai
+import logging
+
 from google.genai import types
 
 from ai_brand.models import (
@@ -10,7 +11,10 @@ from ai_brand.models import (
     GeneratedScriptPayload,
     ScriptValidationResult,
 )
+from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
 from ai_brand.video.dual_script_tts import validate_devanagari_tts
+
+logger = logging.getLogger(__name__)
 
 BANNED_FILLER_PHRASES = (
     "hey guys",
@@ -25,22 +29,18 @@ def verify_claims_with_gemini(
     api_key: str,
     payload: GeneratedScriptPayload,
     source_text: str,
-    verifier_model: str = "gemini-3.1-flash-lite",
-    fallback_model: str = "gemini-3.5-flash-lite",
+    verifier_model: str = "gemini-2.5-flash",
+    fallback_model: str = "gemini-3.5-flash",
 ) -> ClaimCheckResult:
-    """Verify every factual claim in the narration against the source text."""
+    """Verify factual claims strictly for invented stats/company claims using backoff + fallback."""
     if not api_key.strip():
         return ClaimCheckResult(
             passed=True,
             notes=["Skipped LLM claim verification (no GEMINI_API_KEY configured)."],
         )
 
-    client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=30000),
-    )
-    prompt = f"""You are a strict fact-checker for an AI news Reel.
-Compare the NARRATION and CLAIMS_MADE strictly against the VERIFIED_SOURCE_TEXT.
+    prompt = f"""You are a pragmatic fact-checker for an IT Placement & CS Interview educational Reel.
+Compare the NARRATION and CLAIMS_MADE against the VERIFIED_SOURCE_TEXT.
 
 VERIFIED_SOURCE_TEXT:
 \"\"\"
@@ -56,36 +56,46 @@ CLAIMS_MADE:
 {payload.claims_made}
 
 Rules:
-- Flag any specific statistic, benchmark, pricing number, availability claim, or feature mentioned in the narration that is NOT supported by VERIFIED_SOURCE_TEXT.
-- General beginner explanations of widely known concepts (like "AI agents can help automate tasks") are fine as long as they don't misattribute unsupported capabilities to the product.
-- Set passed=true ONLY if there are zero unsupported or invented factual claims.
+- Flag ONLY fabricated or unsupported SPECIFIC facts: invented statistics/numbers/percentages, fake company-specific interview claims (claiming a named company asked a question when not in the source), invented pricing, release dates, benchmarks, or non-existent tool features.
+- DO NOT flag widely established textbook CS/DSA/System Design/ML definitions (e.g. "gRPC uses HTTP/2", "Memoization is recursive", "Overfitting captures noise", "Sliding Window works on contiguous subarrays") even if a short scraped excerpt or README TOC omits them.
+- DO NOT flag harmless conversational hooks, analogies, or general career opinions (e.g. "traditional LeetCode grinding no longer feels sufficient", "save this for interview prep").
+- Set passed=true if there are zero fabricated statistics, fake company attributions, or factually false technical statements.
 """
-    for model_name in (verifier_model, fallback_model):
-        try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.0,
-                    response_mime_type="application/json",
-                    response_json_schema=ClaimCheckResult.model_json_schema(),
-                ),
-            )
-            return ClaimCheckResult.model_validate_json(resp.text)
-        except Exception:
-            continue
-
-    return ClaimCheckResult(
-        passed=False,
-        unsupported_claims=["Claim verification call failed; requires manual check."],
-    )
+    try:
+        resp, used_model = generate_content_with_backoff(
+            api_key=api_key,
+            contents=prompt,
+            primary_model=verifier_model or fallback_model,
+            config=types.GenerateContentConfig(
+                temperature=0.0,
+                response_mime_type="application/json",
+                response_json_schema=ClaimCheckResult.model_json_schema(),
+            ),
+            timeout_ms=60000,
+            max_attempts_per_model=2,
+            base_backoff_sec=2.0,
+        )
+        res = ClaimCheckResult.model_validate_json(resp.text)
+        if not res.notes:
+            res.notes = [f"Verified cleanly via {used_model}."]
+        else:
+            res.notes.append(f"Verifier model: {used_model}.")
+        return res
+    except Exception as exc:
+        err_msg = f"{type(exc).__name__}: {str(exc)[:260]}"
+        logger.warning("Claim verification failed across fallback chain: %s", err_msg)
+        return ClaimCheckResult(
+            passed=False,
+            unsupported_claims=["Claim verification call failed; requires manual check."],
+            notes=[f"Verifier error: {err_msg}"],
+        )
 
 
 def validate_script(
     payload: GeneratedScriptPayload,
     source_text: str,
     api_key: str = "",
-    verifier_model: str = "gemini-3.5-flash-lite",
+    verifier_model: str = "gemini-2.5-flash",
     run_llm_claim_check: bool = True,
 ) -> ScriptValidationResult:
     """Run structural, anti-fluff, and factual claim checks on a generated script."""
