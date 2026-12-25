@@ -448,11 +448,16 @@
     drawRoundedCard(ctx, boxX, boxY, boxW, boxH, 24, "rgba(6, 11, 18, 0.86)", "rgba(255,255,255,0.12)", 1.5);
 
     const kws = new Set((beat.keywords || []).map((k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, "")));
-    const wordObjs = Array.isArray(beat.words) && beat.words.length
-      ? beat.words
-      : String(beat.caption_hinglish || "").split(/\s+/).filter(Boolean).map((w) => ({ word: w, start_s: beat.start_s, end_s: beat.end_s }));
+    // Default hierarchy: UPPER primary caption = Indian English (spoken 1:1), LOWER secondary = Hinglish
+    const upperText = String(beat.caption_english || beat.caption_hinglish || "").trim();
+    const lowerText = String(beat.caption_hinglish || "").trim();
+    const wordObjs = Array.isArray(beat.en_words) && beat.en_words.length
+      ? beat.en_words
+      : (Array.isArray(beat.words) && beat.words.length
+          ? beat.words
+          : upperText.split(/\s+/).filter(Boolean).map((w) => ({ word: w, start_s: beat.start_s, end_s: beat.end_s })));
 
-    // Primary Hinglish caption (bold word-highlighted, max 2 wrapped lines)
+    // Primary upper ENGLISH caption (bold word-highlighted, max 2 wrapped lines)
     ctx.save();
     let fontSize = 40;
     ctx.font = `800 ${fontSize}px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
@@ -497,17 +502,16 @@
       }
     }
 
-    // Secondary English subtitle directly underneath (smaller, crisp, max 2 short lines)
-    const engText = String(beat.caption_english || "").trim();
-    if (engText) {
+    // Secondary lower HINGLISH subtitle directly underneath (smaller, crisp, max 2 short lines)
+    if (lowerText && lowerText.toLowerCase() !== upperText.toLowerCase()) {
       ctx.font = '500 24px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ctx.fillStyle = PALETTE.textMid;
       ctx.textAlign = "center";
-      const engWords = engText.split(/\s+/).map((w) => ({ word: w }));
-      const engLines = _wrapWords(ctx, engWords, boxW - 56).slice(0, 2);
-      const engStartY = engLines.length === 1 ? boxY + 154 : boxY + 140;
-      for (let ei = 0; ei < engLines.length; ei++) {
-        ctx.fillText(engLines[ei].map((w) => w.word).join(" "), centerX, engStartY + ei * 28);
+      const hiWords = lowerText.split(/\s+/).map((w) => ({ word: w }));
+      const hiLines = _wrapWords(ctx, hiWords, boxW - 56).slice(0, 2);
+      const hiStartY = hiLines.length === 1 ? boxY + 154 : boxY + 140;
+      for (let hi = 0; hi < hiLines.length; hi++) {
+        ctx.fillText(hiLines[hi].map((w) => w.word).join(" "), centerX, hiStartY + hi * 28);
       }
     }
     ctx.restore();

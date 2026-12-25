@@ -364,16 +364,30 @@ def _map_words_onto_span(
 def align_dual_script_timings(
     beats: list[ScriptBeat],
     beat_timings: list[tuple[float, float, list[dict[str, Any]]]],
+    primary_lang: str = "en-IN",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Build synchronized beats.json and words.json records with zero cross-beat drift."""
+    """Build synchronized beats.json and words.json records with zero cross-beat drift.
+
+    When `primary_lang` starts with `en` (default Indian English), `anchor_boundaries`
+    align 1:1 onto `caption_english` (upper primary caption) and proportionally onto
+    `caption_hinglish` (smaller lower subtitle). In `hi` mode, anchors align onto
+    `caption_hinglish`.
+    """
     aligned_beats: list[dict[str, Any]] = []
     all_words: list[dict[str, Any]] = []
+    en_primary = primary_lang.lower().startswith("en")
 
     for beat, (start_s, end_s, raw_bounds) in zip(beats, beat_timings):
         h_words = beat.caption_hinglish.split()
         e_words = beat.caption_english.split()
-        w_hinglish = _map_words_onto_span(h_words, start_s, end_s, raw_bounds)
-        w_english = _map_words_onto_span(e_words, start_s, end_s, None)
+        if en_primary:
+            w_english = _map_words_onto_span(e_words, start_s, end_s, raw_bounds)
+            w_hinglish = _map_words_onto_span(h_words, start_s, end_s, None)
+            primary_word_list = w_english
+        else:
+            w_hinglish = _map_words_onto_span(h_words, start_s, end_s, raw_bounds)
+            w_english = _map_words_onto_span(e_words, start_s, end_s, None)
+            primary_word_list = w_hinglish
 
         aligned_beats.append(
             {
@@ -381,16 +395,18 @@ def align_dual_script_timings(
                 "start_s": round(start_s, 3),
                 "end_s": round(end_s, 3),
                 "duration_s": round(end_s - start_s, 3),
-                "caption_hinglish": beat.caption_hinglish,
                 "caption_english": beat.caption_english,
+                "caption_hinglish": beat.caption_hinglish,
                 "tts_devanagari": beat.tts_devanagari,
                 "visual_cue": beat.visual_cue,
                 "keywords": beat.keywords,
-                "words": w_hinglish,
+                "primary_lang": primary_lang,
+                "words": primary_word_list,
                 "en_words": w_english,
+                "hi_words": w_hinglish,
             }
         )
-        for item in w_hinglish:
+        for item in primary_word_list:
             all_words.append(
                 {
                     "beat_id": beat.beat_id,
@@ -466,16 +482,23 @@ def synthesize_dual_script_audio(
     voice_dir = work_dir / "tts_beats"
     voice_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Strict pure-Devanagari check (+ Gemini auto-repair if stray Latin/digits appear)
-    clean_beats = ensure_pure_devanagari_beats(
-        beats=beats,
-        gemini_api_key=settings.gemini_api_key,
-        gemini_model=settings.gemini_model,
-    )
+    # 1. Choose Indian English (default) or legacy Hindi Devanagari mode
+    tts_lang = (settings.tts_language or os.environ.get("TTS_LANGUAGE", "en-IN")).strip()
+    is_english = tts_lang.lower().startswith("en")
+    if is_english:
+        clean_beats = [b.model_copy(deep=True) for b in beats]
+        voice = settings.tts_en_in_voice or settings.tts_default_voice or "en-IN-PrabhatNeural"
+        rate = settings.tts_rate or "+2%"
+    else:
+        clean_beats = ensure_pure_devanagari_beats(
+            beats=beats,
+            gemini_api_key=settings.gemini_api_key,
+            gemini_model=settings.gemini_model,
+        )
+        voice = settings.tts_hindi_voice or "hi-IN-MadhurNeural"
+        rate = settings.tts_rate or "+4%"
 
     provider = get_tts_provider(settings)
-    voice = settings.tts_hindi_voice or settings.tts_default_voice or "hi-IN-MadhurNeural"
-    rate = settings.tts_rate or "+4%"
 
     # 2. Prepare exact silence WAVs
     lead_wav = voice_dir / "lead.wav"
@@ -484,14 +507,15 @@ def synthesize_dual_script_audio(
     for p, dur in ((lead_wav, lead_in_sec), (gap_wav, inter_beat_gap_sec), (tail_wav, tail_pad_sec)):
         sf.write(str(p), np.zeros(int(48000 * dur), dtype=np.float32), 48000, subtype="PCM_16")
 
-    # 3. Synthesize each beat purely from `tts_devanagari`, trim dead silence, preserve WordBoundary cadence
+    # 3. Synthesize each beat from Indian English (`caption_english`) or Devanagari (`tts_devanagari`)
     concat_parts: list[Path] = [lead_wav]
     beat_timings: list[tuple[float, float, list[dict[str, Any]]]] = []
     cursor = lead_in_sec
 
     for beat in clean_beats:
+        spoken_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
         raw_mp3 = voice_dir / f"beat_{beat.beat_id:02d}.mp3"
-        tts_res = provider.synthesize_beat(beat.tts_devanagari, voice=voice, out_audio=raw_mp3, rate=rate)
+        tts_res = provider.synthesize_beat(spoken_text, voice=voice, out_audio=raw_mp3, rate=rate)
 
         trimmed_wav = voice_dir / f"beat_{beat.beat_id:02d}.wav"
         subprocess.run(
@@ -532,13 +556,13 @@ def synthesize_dual_script_audio(
     )
     total_dur = round(probe_media_duration(voice_wav), 3)
 
-    # 4. Align pure Devanagari timings onto Romanized Hinglish + English captions
-    aligned_beats, aligned_words = align_dual_script_timings(clean_beats, beat_timings)
+    # 4. Align exact WordBoundary timings onto upper English + lower Hinglish captions
+    aligned_beats, aligned_words = align_dual_script_timings(clean_beats, beat_timings, primary_lang=tts_lang)
 
     beats_json = work_dir / "beats.json"
     words_json = work_dir / "words.json"
     beats_json.write_text(
-        json.dumps({"duration_sec": total_dur, "voice": voice, "provider": provider.name, "beats": aligned_beats}, ensure_ascii=False, indent=2),
+        json.dumps({"duration_sec": total_dur, "voice": voice, "language": tts_lang, "provider": provider.name, "beats": aligned_beats}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     words_json.write_text(

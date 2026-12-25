@@ -36,9 +36,11 @@ class Settings(BaseSettings):
 
     tts_provider: str = "edge"
     tts_engine: str = "edge-tts"
-    tts_default_voice: str = "hi-IN-MadhurNeural"
+    tts_language: str = "en-IN"
+    tts_default_voice: str = "en-IN-PrabhatNeural"
+    tts_en_in_voice: str = "en-IN-PrabhatNeural"
     tts_hindi_voice: str = "hi-IN-MadhurNeural"
-    tts_rate: str = "+4%"
+    tts_rate: str = "+2%"
     sarvam_api_key: str = ""
     auto_publish_enabled: bool = False
     meta_access_token: str = ""

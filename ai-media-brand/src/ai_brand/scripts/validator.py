@@ -122,11 +122,14 @@ def validate_script(
         if phrase in lower_narration:
             issues.append(f"Disallowed generic/clickbait phrase detected: '{phrase}'.")
 
-    # Validate dual-script pure Devanagari phonetic beats whenever present
-    for beat in payload.beats:
-        tts_errs = validate_devanagari_tts(beat.tts_devanagari)
-        if tts_errs:
-            issues.append(f"Beat {beat.beat_id} tts_devanagari invalid: {'; '.join(tts_errs)}")
+    # Validate dual-script pure Devanagari phonetic beats only when explicitly in Hindi mode
+    import os
+    tts_lang = os.environ.get("TTS_LANGUAGE", "en-IN").strip().lower()
+    if tts_lang.startswith("hi"):
+        for beat in payload.beats:
+            tts_errs = validate_devanagari_tts(beat.tts_devanagari)
+            if tts_errs:
+                issues.append(f"Beat {beat.beat_id} tts_devanagari invalid: {'; '.join(tts_errs)}")
 
     if run_llm_claim_check and api_key.strip():
         claim_check = verify_claims_with_gemini(

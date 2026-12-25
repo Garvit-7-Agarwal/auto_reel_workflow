@@ -57,14 +57,17 @@ def test_align_dual_script_timings_zero_drift() -> None:
         (0.25, 2.25, [{"w": "तुम्हारे", "t0": 0.0, "t1": 0.4}, {"w": "पास", "t0": 0.42, "t1": 0.7}, {"w": "बॉटल्स", "t0": 1.1, "t1": 1.6}, {"w": "हैं", "t0": 1.65, "t1": 1.95}]),
         (2.33, 3.83, [{"w": "सिर्फ़", "t0": 0.0, "t1": 0.35}, {"w": "दस", "t0": 0.38, "t1": 0.7}, {"w": "चूहे", "t0": 0.75, "t1": 1.1}, {"w": "चाहिए", "t0": 1.12, "t1": 1.45}]),
     ]
-    aligned_beats, words = align_dual_script_timings(beats, timings)
+    aligned_beats, words = align_dual_script_timings(beats, timings, primary_lang="en-IN")
     assert len(aligned_beats) == 2
     assert aligned_beats[0]["start_s"] == 0.25
     assert aligned_beats[0]["end_s"] == 2.25
     assert aligned_beats[1]["start_s"] == 2.33
     assert aligned_beats[1]["end_s"] == 3.83
+    # Primary words now align 1:1 with English upper caption
     assert len(words) == 9
+    assert words[0]["w"] == "You"
     assert words[0]["start_s"] == 0.25
+    assert words[-1]["w"] == "rats"
     assert words[-1]["end_s"] == 3.83
 
 

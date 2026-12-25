@@ -168,9 +168,9 @@ class ScriptBeat(BaseModel):
     """Dual-script beat for the bespoke continuous simulation engine."""
 
     beat_id: int
-    caption_hinglish: str
     caption_english: str
-    tts_devanagari: str
+    caption_hinglish: str
+    tts_devanagari: str = ""
     visual_cue: str
     keywords: list[str] = Field(default_factory=list)
 

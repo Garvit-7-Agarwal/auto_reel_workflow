@@ -122,7 +122,7 @@ def produce_video_for_topic(
             topic_key=topic.topic_key,
             mp4_path=str(out_mp4),
             style_direction="bespoke_continuous_simulation",
-            voice_name=settings.tts_hindi_voice or "hi-IN-MadhurNeural",
+            voice_name=settings.tts_en_in_voice if settings.tts_language.lower().startswith("en") else settings.tts_hindi_voice,
             duration_sec=qa.duration_sec,
             status=VideoStatus.READY_FOR_APPROVAL if qa.passed else VideoStatus.QA_FAILED,
             qa_json=qa.model_dump_json(),

@@ -10,10 +10,10 @@ from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
 from ai_brand.video.dual_script_tts import ensure_pure_devanagari_beats
 
 AVAILABLE_FREE_VOICES = (
-    "hi-IN-MadhurNeural (default Hindi/Hinglish male narrator for pure-Devanagari dual-script beats)",
-    "en-IN-PrabhatNeural (optional Indian English male narrator when no Devanagari beats are used)",
-    "en-IN-NeerjaNeural (optional Indian English female narrator)",
-    "en-US-AndrewMultilingualNeural (optional English male tech narrator)",
+    "en-IN-PrabhatNeural (default Indian English male tech narrator — crisp, natural pacing)",
+    "en-IN-NeerjaNeural (Indian English female tech narrator)",
+    "en-US-AndrewMultilingualNeural (optional US English male narrator)",
+    "hi-IN-MadhurNeural (optional legacy Hindi narrator)",
 )
 
 STYLE_DIRECTIONS = (
@@ -79,17 +79,15 @@ STRICT GROUNDING & RETENTION RULES:
    - If comparing naive vs optimal, set comparison_pair (2 short labels); if showing a verified metric/complexity (e.g. "O(log n)", "4 reads", "80%"), put it concisely in hero_metric.
 10. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving clean negative space. Zero HUD clutter or '//' separators.
 11. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
-12. Populate `beats` (10-16 crisp, punchy dual-script beats covering the ENTIRE narration in exact spoken order — this drives BOTH audio synthesis AND continuous stage animation!):
+12. Populate `beats` (10-16 crisp, punchy dual-caption beats covering the ENTIRE narration in exact spoken order — this drives BOTH Indian English audio synthesis AND continuous stage animation!):
     Each beat in `beats` MUST contain:
     - `beat_id`: sequential integer starting at 1 (1, 2, 3, ...).
-    - `caption_hinglish`: crisp Romanized Hinglish for on-screen display (4-10 words max per beat; e.g., `"Tumhare paas 1,000 wine bottles hain, aur sirf ek mein zeher hai."`).
-    - `caption_english`: short, clean English subtitle underneath (e.g., `"You have 1,000 wine bottles, and only one is poisoned."`).
-    - `tts_devanagari`: **100% PURE Devanagari phonetic script** containing **ZERO Latin letters (A-Z, a-z)** and **ZERO raw digits (0-9 or ०-९)**! Every English word, tech term, acronym, variable, and number MUST be written phonetically in Devanagari so `hi-IN-MadhurNeural` pronounces Hinglish effortlessly and naturally:
-      * Numbers spelled out: `"1,000"` → `"एक हज़ार"`, `"24"` → `"चौबीस"`, `"10"` → `"दस"`, `"13"` → `"तेरह"`, `"0"` → `"ज़ीरो"`, `"1"` → `"वन"`.
-      * English tech terms phonetically: `"wine bottles"` → `"वाइन बॉटल्स"`, `"binary"` → `"बाइनरी"`, `"bitmask"` → `"बिटमास्क"`, `"use"` → `"यूज़"`, `"sorted array"` → `"सॉर्टेड ऐरे"`, `"O(log n)"` → `"ओ ऑफ़ लॉग एन"`, `"API"` → `"ए पी आई"`, `"cache"` → `"कैश"`, `"middle"` → `"मिडिल"`.
-    - `visual_cue`: concise, concrete description of what MUST happen visually on stage to the persistent problem objects during this exact line (e.g., `"1,000 wine bottles grid zooms in; bottle #13 glows toxic red with pulsing warning halo"` — never generic templates or bullet lists).
-    - `keywords`: 1-3 exact key words/terms present in `caption_hinglish` to highlight in glowing mint.
-13. Mirror the beats into `bilingual_lines` left empty (`[]`) — `beats` is now the authoritative dual-script source.
+    - `caption_english`: **PRIMARY SPOKEN & UPPER CAPTION** — crisp, natural, energetic **Indian English** written for spoken delivery by `en-IN-PrabhatNeural` (5-12 words per beat; e.g., `"You have 1,000 wine bottles, and only one is poisoned."`).
+    - `caption_hinglish`: **SECONDARY LOWER SUBTITLE** — short, relatable Romanized Hinglish translation directly beneath (e.g., `"Tumhare paas 1,000 wine bottles hain, sirf ek zehreeli hai."`).
+    - `tts_devanagari`: leave empty `""` (audio is now synthesized strictly in Indian English from `caption_english`!).
+    - `visual_cue`: concise, concrete description of what MUST happen visually on stage to the persistent problem objects during this exact line (never generic templates or bullet lists).
+    - `keywords`: 1-3 exact key words/terms present in `caption_english` to highlight in glowing mint.
+13. Leave `bilingual_lines` empty (`[]`) — `beats` is the authoritative dual-caption source.
 """
 
 
@@ -115,7 +113,7 @@ def generate_script_with_gemini(
     )
     payload = GeneratedScriptPayload.model_validate_json(resp.text)
     # Normalize voice_name to bare ID and ensure '#' prefix on hashtags
-    payload.voice_name = payload.voice_name.split()[0].strip() or "hi-IN-MadhurNeural"
+    payload.voice_name = payload.voice_name.split()[0].strip() or "en-IN-PrabhatNeural"
     payload.hashtags = [
         tag if tag.startswith("#") else f"#{tag.lstrip('#')}"
         for tag in payload.hashtags
@@ -124,18 +122,11 @@ def generate_script_with_gemini(
     if topic.canonical_url not in payload.source_references:
         payload.source_references.insert(0, topic.canonical_url)
 
-    # Validate & auto-repair pure Devanagari across all dual-script beats
+    # Default audio is Indian English (en-IN-PrabhatNeural) synthesized directly from caption_english
     if payload.beats:
-        payload.beats = ensure_pure_devanagari_beats(
-            payload.beats,
-            gemini_api_key=api_key,
-            gemini_model=primary_model,
-        )
-        # Keep displayed voice_name aligned with the actual Hindi neural voice used by dual_script_tts.py
-        payload.voice_name = "hi-IN-MadhurNeural"
-        # Ensure narration mirrors caption_hinglish if needed
+        payload.voice_name = "en-IN-PrabhatNeural"
         if not payload.narration.strip():
-            payload.narration = " ".join(b.caption_hinglish for b in payload.beats)
+            payload.narration = " ".join(b.caption_english for b in payload.beats)
     return payload, model_name
 
 
@@ -146,28 +137,25 @@ def generate_dual_script_for_prompt(
     target_duration_sec: float = 55.0,
 ) -> tuple[GeneratedScriptPayload, str]:
     """Generate a standalone dual-script Hinglish package for any arbitrary interview/puzzle prompt."""
-    prompt = f"""You are writing a high-retention vertical Instagram Reel script in crisp Hinglish (Hindi + English) for an IT Placement & CS Concepts platform.
+    prompt = f"""You are writing a high-retention vertical Instagram Reel script in crisp **Indian English** (with a smaller Hinglish subtitle underneath) for an IT Placement & CS Concepts platform.
 
 TOPIC / PROBLEM TO EXPLAIN:
 \"\"\"
 {topic_prompt}
 \"\"\"
 
-STRICT DUAL-SCRIPT RULES:
+STRICT DUAL-CAPTION RULES:
 1. Target duration: ~{int(target_duration_sec)} seconds (~115 to 170 words total across 10-14 tight, high-energy beats).
 2. Storytelling arc: Hook (surprising puzzle/question in first 2.5s) -> Rules/Constraints -> Key Insight -> Step-by-Step Concrete Walkthrough (with actual numbers/objects!) -> Final Answer/Complexity Reveal -> Memorable Save/Comment CTA.
 3. For EVERY beat in `beats` (`beat_id` 1..N):
-   - `caption_hinglish`: Punchy, natural Romanized Hinglish for on-screen display (5-12 words per beat).
-   - `caption_english`: Short, accurate English subtitle underneath (4-11 words).
-   - `tts_devanagari`: **100% PURE Devanagari phonetic script** with **ZERO Latin letters (A-Z, a-z)** and **ZERO raw digits (0-9 or ०-९)**!
-     Transliterate ALL English/tech terms & spell out ALL numbers in Hindi/phonetic Devanagari:
-     * `"1,000"` -> `"एक हज़ार"`, `"24"` -> `"चौबीस"`, `"10"` -> `"दस"`, `"13"` -> `"तेरह"`, `"0"` -> `"ज़ीरो"`, `"1"` -> `"वन"`, `"2"` -> `"टू"`, `"O(log n)"` -> `"ओ ऑफ़ लॉग एन"`.
-     * `"wine bottles"` -> `"वाइन बॉटल्स"`, `"poisoned"` -> `"ज़हरीली"`, `"rats"` -> `"चूहे"` or `"रैट्स"`, `"binary"` -> `"बाइनरी"`, `"bit"` -> `"बिट"`, `"sorted array"` -> `"सॉर्टेड ऐरे"`, `"mid"` -> `"मिड"`, `"low"` -> `"लो"`, `"high"` -> `"हाई"`.
+   - `caption_english`: **PRIMARY SPOKEN AUDIO & UPPER CAPTION** — natural, punchy Indian English (5-12 words per beat, clean for `en-IN-PrabhatNeural` TTS).
+   - `caption_hinglish`: **SECONDARY LOWER SUBTITLE** — short, crisp Romanized Hinglish translation directly beneath (4-11 words).
+   - `tts_devanagari`: leave empty `""`.
    - `visual_cue`: Exact concrete visual transformation of the persistent stage objects during THIS beat (no generic templates or bullet lists).
-   - `keywords`: 1-3 exact words/tokens from `caption_hinglish` to highlight in mint.
-4. Set `narration` equal to all `caption_hinglish` lines joined cleanly by spaces.
-5. Set `voice_name` to `"hi-IN-MadhurNeural"`, `visual_style_direction` to `"bespoke_continuous_simulation"`.
-6. Provide at least 3 concise `storyboard` entries summarizing the visual phases, plus `instagram_caption`, `hashtags`, `source_references` (e.g. `["https://en.wikipedia.org/wiki/Binary_search_algorithm"]` or relevant CS docs), and `claims_made`.
+   - `keywords`: 1-3 exact words/tokens from `caption_english` to highlight in mint.
+4. Set `narration` equal to all `caption_english` lines joined cleanly by spaces.
+5. Set `voice_name` to `"en-IN-PrabhatNeural"`, `visual_style_direction` to `"bespoke_continuous_simulation"`.
+6. Provide at least 3 concise `storyboard` entries summarizing the visual phases, plus `instagram_caption`, `hashtags`, `source_references`, and `claims_made`.
 """
     resp, model_name = generate_content_with_backoff(
         api_key=api_key,
@@ -181,21 +169,13 @@ STRICT DUAL-SCRIPT RULES:
         timeout_ms=90000,
     )
     payload = GeneratedScriptPayload.model_validate_json(resp.text)
-    payload.voice_name = "hi-IN-MadhurNeural"
+    payload.voice_name = "en-IN-PrabhatNeural"
     payload.visual_style_direction = "bespoke_continuous_simulation"
     payload.hashtags = [
         tag if tag.startswith("#") else f"#{tag.lstrip('#')}"
         for tag in payload.hashtags
         if tag.strip()
     ]
-    # Re-number beat IDs cleanly starting at 1 and enforce pure Devanagari
-    normalized_beats: list[ScriptBeat] = []
-    for i, b in enumerate(payload.beats, start=1):
-        normalized_beats.append(b.model_copy(update={"beat_id": i}))
-    payload.beats = ensure_pure_devanagari_beats(
-        normalized_beats,
-        gemini_api_key=api_key,
-        gemini_model=primary_model,
-    )
-    payload.narration = " ".join(b.caption_hinglish.strip() for b in payload.beats)
+    payload.beats = [b.model_copy(update={"beat_id": i}) for i, b in enumerate(payload.beats, start=1)]
+    payload.narration = " ".join(b.caption_english.strip() for b in payload.beats)
     return payload, model_name
