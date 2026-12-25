@@ -245,7 +245,7 @@ Copy `ai-media-brand/.env.example` → `ai-media-brand/.env` (never commit `.env
 | `GEMINI_API_KEY` | Optional | Google AI Studio free-tier key for script generation & Vision QA |
 | `GITHUB_TOKEN` | Optional | Raises GitHub API limit & powers 1-click cloud renders from Dashboard |
 | `REEL_ENGINE` | No | `autopilot` (default dark-obsidian Remotion engine) |
-| `DAILY_VIDEO_TARGET` | No | Default `5` quality-first Reels/day |
+| `DAILY_VIDEO_TARGET` | No | Default `3` quality-first Reels/day (`17:00`, `18:00`, `20:00` IST) |
 | `TTS_ENGINE` | No | Default `edge-tts` ($0 neural voices) |
 | `TTS_DEFAULT_VOICE` | No | Default `en-US-AndrewMultilingualNeural` / `hi-IN-MadhurNeural` |
 | `AUTO_PUBLISH_ENABLED` | Safety | Keep `false` while testing; set `true` for hands-free publishing |

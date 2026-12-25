@@ -2,12 +2,10 @@ name: 24/7 Autonomous AI Media Brand Cycle
 
 on:
   schedule:
-    # Runs 5 times daily aligned right after IST publishing slots (09:05, 12:35, 16:35, 19:35, 21:35 IST)
-    - cron: "35 3 * * *"
-    - cron: "5 7 * * *"
-    - cron: "5 11 * * *"
-    - cron: "5 14 * * *"
-    - cron: "5 16 * * *"
+    # Runs 3 times daily aligned right after IST publishing slots (17:05, 18:05, 20:05 IST)
+    - cron: "35 11 * * *"
+    - cron: "35 12 * * *"
+    - cron: "35 14 * * *"
   workflow_dispatch:
     inputs:
       live_publish:
@@ -64,6 +62,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          DAILY_VIDEO_TARGET: "3"
           REEL_ENGINE: ${{ secrets.REEL_ENGINE || 'bespoke' }}
           TTS_PROVIDER: ${{ secrets.TTS_PROVIDER || 'edge' }}
           TTS_LANGUAGE: ${{ secrets.TTS_LANGUAGE || 'en-IN' }}

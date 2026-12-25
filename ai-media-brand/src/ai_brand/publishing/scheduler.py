@@ -10,7 +10,7 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def compute_next_ist_slots(
     count: int,
-    slots_hhmm: tuple[str, ...] = ("09:00", "12:30", "16:30", "19:30", "21:30"),
+    slots_hhmm: tuple[str, ...] = ("17:00", "18:00", "20:00"),
     occupied_iso_set: set[str] | None = None,
     now_ist: datetime | None = None,
 ) -> list[datetime]:

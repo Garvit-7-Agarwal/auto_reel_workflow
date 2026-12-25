@@ -275,10 +275,10 @@ class SystemControls(BaseModel):
     """Persistent automation switches controlled via the Dashboard."""
 
     paused: bool = False
-    daily_video_target: int = 5
+    daily_video_target: int = 3
     auto_publish_enabled: bool = False
     ist_publish_slots: list[str] = Field(
-        default_factory=lambda: ["09:00", "12:30", "16:30", "19:30", "21:30"]
+        default_factory=lambda: ["17:00", "18:00", "20:00"]
     )
     updated_at: datetime
 

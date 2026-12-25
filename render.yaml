@@ -9,7 +9,7 @@ services:
       - key: AUTO_PUBLISH_ENABLED
         value: "true"
       - key: DAILY_VIDEO_TARGET
-        value: "5"
+        value: "3"
       - key: DATABASE_URL
         sync: false
       - key: DASHBOARD_PASSWORD

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     github_repo: str = "Garvit-7-Agarwal/auto_reel_workflow"
     github_workflow_file: str = "autonomous_pipeline.yml"
 
-    daily_video_target: int = 5
+    daily_video_target: int = 3
     timezone: str = "Asia/Kolkata"
     max_topic_age_days: int = 14
     min_quality_score: float = 52.0
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     meta_access_token: str = ""
     meta_ig_user_id: str = ""
     meta_graph_api_version: str = "v22.0"
-    ist_publish_slots: tuple[str, ...] = ("09:00", "12:30", "16:30", "19:30", "21:30")
+    ist_publish_slots: tuple[str, ...] = ("17:00", "18:00", "20:00")
     dashboard_password: str = ""
 
     # Cloud Object Storage (Cloudflare R2 / Supabase Storage S3 / GCS S3-interop)

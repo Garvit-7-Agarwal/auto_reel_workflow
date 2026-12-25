@@ -477,7 +477,7 @@
     }
 
     function renderOverview(ov) {
-      currentControls = ov.controls || { paused: false, auto_publish_enabled: false, daily_video_target: 5, ist_publish_slots: [] };
+      currentControls = ov.controls || { paused: false, auto_publish_enabled: false, daily_video_target: 3, ist_publish_slots: ["17:00", "18:00", "20:00"] };
       const badge = document.getElementById("status-badge");
       badge.textContent = currentControls.paused ? "PAUSED" : "ACTIVE";
       badge.className = "pill " + (currentControls.paused ? "warn" : "ok");

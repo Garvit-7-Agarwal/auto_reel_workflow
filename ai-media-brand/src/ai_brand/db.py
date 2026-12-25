@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS publications (
 CREATE TABLE IF NOT EXISTS system_controls (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     paused INTEGER NOT NULL DEFAULT 0,
-    daily_video_target INTEGER NOT NULL DEFAULT 5,
+    daily_video_target INTEGER NOT NULL DEFAULT 3,
     auto_publish_enabled INTEGER NOT NULL DEFAULT 0,
     ist_publish_slots_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
