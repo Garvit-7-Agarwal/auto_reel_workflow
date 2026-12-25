@@ -22,6 +22,7 @@ from ai_brand.video.asset_collector import (
     select_tactile_stills_for_topic,
 )
 from ai_brand.video.audio_engine import synthesize_royalty_free_bgm, synthesize_voiceover
+from ai_brand.video.bespoke.pipeline import run_bespoke_reel_pipeline
 from ai_brand.video.media_search import collect_internet_topic_visuals
 from ai_brand.video.qa_inspector import VideoQAReport, inspect_rendered_video
 from ai_brand.video.renderer import render_with_remotion
@@ -95,8 +96,42 @@ def produce_video_for_topic(
     work_dir.mkdir(parents=True, exist_ok=True)
     out_mp4 = settings.project_root / "output" / "reels" / f"{topic.topic_key}.mp4"
 
-    # Default to the new dark-obsidian AutopilotReel engine (set REEL_ENGINE=dynamic to fall back)
-    reel_engine = os.environ.get("REEL_ENGINE", "autopilot").strip().lower()
+    # Default to the new Bespoke Continuous Simulation Engine (set REEL_ENGINE=autopilot or dynamic to fall back)
+    reel_engine = os.environ.get("REEL_ENGINE", settings.reel_engine or "bespoke").strip().lower()
+    if reel_engine == "bespoke":
+        bespoke_res = run_bespoke_reel_pipeline(
+            settings=settings,
+            topic_title=topic.title,
+            topic_description=topic.summary or script.payload.main_hook,
+            out_dir=work_dir,
+            script_payload=script.payload,
+            fps=30,
+            max_heal_retries=3,
+            render_full_mp4=True,
+            run_vision_qa=run_vision_qa,
+        )
+        final_mp4_str = str(bespoke_res.get("final_mp4") or "")
+        if final_mp4_str and Path(final_mp4_str).exists():
+            out_mp4.parent.mkdir(parents=True, exist_ok=True)
+            if Path(final_mp4_str).resolve() != out_mp4.resolve():
+                import shutil
+                shutil.copy2(final_mp4_str, out_mp4)
+        qa = bespoke_res["qa_report"]
+        now = datetime.now(timezone.utc)
+        record = VideoBuildRecord(
+            topic_key=topic.topic_key,
+            mp4_path=str(out_mp4),
+            style_direction="bespoke_continuous_simulation",
+            voice_name=settings.tts_hindi_voice or "hi-IN-MadhurNeural",
+            duration_sec=qa.duration_sec,
+            status=VideoStatus.READY_FOR_APPROVAL if qa.passed else VideoStatus.QA_FAILED,
+            qa_json=qa.model_dump_json(),
+            created_at=now,
+            updated_at=now,
+        )
+        db.save_video(record)
+        return record
+
     if reel_engine == "autopilot" and (settings.project_root / "assets" / "autopilot" / "music_bed.wav").exists():
         ep_num = max(1, len(db.list_videos(limit=500)) + 1)
         ap_manifest, voice_wav, music_bed, sfx_wav, ap_dur = build_autopilot_manifest_and_audio(

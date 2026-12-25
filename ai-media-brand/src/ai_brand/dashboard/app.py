@@ -337,6 +337,29 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             return RedirectResponse(url=remote_url)
         raise HTTPException(status_code=404, detail="MP4 file missing on disk")
 
+    @app.get("/api/videos/{topic_key}/contact-sheet")
+    def stream_contact_sheet(
+        topic_key: str,
+        _auth: None = Depends(_require_auth),
+        db: Database = Depends(_get_db),
+        settings: Settings = Depends(_get_settings),
+    ) -> Response:
+        rec = db.get_video(topic_key)
+        candidates: list[Path] = []
+        if rec is not None:
+            try:
+                qa = VideoQAReport.model_validate_json(rec.qa_json)
+                if qa.contact_sheet_path:
+                    candidates.append(Path(qa.contact_sheet_path))
+            except Exception:
+                pass
+        job_dir = settings.project_root / "output" / "jobs" / topic_key
+        candidates.extend([job_dir / "contact_sheet.png", job_dir / "qa_contact_sheet.png"])
+        for path in candidates:
+            if path.exists() and path.is_file():
+                return FileResponse(path=path, media_type="image/png", filename=f"{topic_key}_contact_sheet.png")
+        raise HTTPException(status_code=404, detail="QA contact sheet not found")
+
     @app.post("/api/videos/{topic_key}/approve")
     def api_approve(
         topic_key: str,

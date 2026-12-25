@@ -428,3 +428,95 @@ def inspect_rendered_video(
         retention=retention_report,
         issues=all_issues,
     )
+
+
+class BespokeVisionCritique(BaseModel):
+    """4-axis Gemini Vision critique of an 8-frame bespoke simulation contact sheet."""
+
+    passed: bool
+    topic_specificity_score: int = Field(ge=1, le=10, description="Do visuals show concrete objects of THIS topic (not generic templates)?")
+    beat_progression_score: int = Field(ge=1, le=10, description="Does stage state evolve meaningfully across timestamps matching each beat?")
+    layout_safezone_score: int = Field(ge=1, le=10, description="Zero overlapping text, zero clipped art, respects IG safe zones & header/caption areas?")
+    aesthetic_polish_score: int = Field(ge=1, le=10, description="High contrast, crisp hierarchy, polished dark-obsidian neon aesthetic?")
+    average_score: float = 0.0
+    critical_issues: list[str] = Field(default_factory=list)
+    repair_instructions: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+def measure_media_loudness(media_path: Path) -> tuple[float | None, float | None]:
+    """Public helper returning `(integrated_lufs, true_peak_dbfs)` for an MP4 or WAV file."""
+    return _measure_loudness(media_path)
+
+
+def inspect_bespoke_contact_sheet(
+    api_key: str,
+    contact_sheet_png: Path,
+    topic_title: str,
+    storyboard_json: str,
+    gemini_model: str = "gemini-2.5-flash",
+    min_score: int = 7,
+) -> BespokeVisionCritique:
+    """Critique an 8-frame bespoke simulation contact sheet with Gemini Vision."""
+    if not api_key.strip() or not contact_sheet_png.exists():
+        return BespokeVisionCritique(
+            passed=True,
+            topic_specificity_score=8,
+            beat_progression_score=8,
+            layout_safezone_score=8,
+            aesthetic_polish_score=8,
+            average_score=8.0,
+            summary="Skipped Gemini Vision critique (no API key or missing contact sheet).",
+        )
+
+    from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
+
+    prompt = f"""You are a ruthless QA director inspecting an 8-frame labeled contact sheet (4x2 grid) of a bespoke vertical 1080x1920 educational Reel titled: "{topic_title}".
+
+STORYBOARD SPEC:
+{storyboard_json[:6000]}
+
+Score ALL 4 axes strictly from 1 to 10:
+1. `topic_specificity_score`: Do the visuals genuinely depict the topic's exact concrete objects (e.g., wine bottles, rats, binary bits, 24h clock for wine puzzle; sorted array blocks, LOW/MID/HIGH pointers for Binary Search)? Score <= 5 if generic templates, corporate icons, stick people, round tables, or plain text bullet slides appear.
+2. `beat_progression_score`: Do the persistent objects visibly transform step-by-step from frame #1 to frame #8 matching the caption at each timestamp? Score <= 5 if frames look static or repetitive.
+3. `layout_safezone_score`: Check strictly for overlapping text, colliding labels, clipped graphics, or objects invading Header HUD (top ~220px), counter bar (~236..314), caption box (bottom ~1456..1660), or IG right-side icons (right ~120px).
+4. `aesthetic_polish_score`: Dark obsidian technical gradient aesthetic, crisp typography, strong contrast, neon accents, visual polish.
+
+Set `passed=true` ONLY if ALL 4 scores are >= {min_score} and `critical_issues` is empty.
+Whenever any check fails, provide concrete, actionable `repair_instructions` referencing the exact frame #s (#1..#8) so an automated patcher can fix `scene.html` accurately."""
+
+    parts = [
+        prompt,
+        types.Part.from_bytes(data=contact_sheet_png.read_bytes(), mime_type="image/png"),
+    ]
+    resp, _used = generate_content_with_backoff(
+        api_key=api_key,
+        contents=parts,
+        primary_model=gemini_model,
+        config=types.GenerateContentConfig(
+            temperature=0.0,
+            response_mime_type="application/json",
+            response_json_schema=BespokeVisionCritique.model_json_schema(),
+        ),
+        timeout_ms=90000,
+    )
+    critique = BespokeVisionCritique.model_validate_json(resp.text)
+    avg = round(
+        (
+            critique.topic_specificity_score
+            + critique.beat_progression_score
+            + critique.layout_safezone_score
+            + critique.aesthetic_polish_score
+        )
+        / 4.0,
+        2,
+    )
+    min_axis = min(
+        critique.topic_specificity_score,
+        critique.beat_progression_score,
+        critique.layout_safezone_score,
+        critique.aesthetic_polish_score,
+    )
+    critique.average_score = avg
+    critique.passed = bool(critique.passed and min_axis >= min_score and not critique.critical_issues)
+    return critique

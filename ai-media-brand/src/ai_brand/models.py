@@ -156,11 +156,22 @@ class StoryboardScene(BaseModel):
 
 
 class BilingualLine(BaseModel):
-    """One synchronized bilingual narration + caption beat for AutopilotReel."""
+    """Legacy synchronized bilingual narration + caption beat for AutopilotReel."""
 
     tts_hindi: str
     hinglish: str
     english: str
+    keywords: list[str] = Field(default_factory=list)
+
+
+class ScriptBeat(BaseModel):
+    """Dual-script beat for the bespoke continuous simulation engine."""
+
+    beat_id: int
+    caption_hinglish: str
+    caption_english: str
+    tts_devanagari: str
+    visual_cue: str
     keywords: list[str] = Field(default_factory=list)
 
 
@@ -176,6 +187,7 @@ class GeneratedScriptPayload(BaseModel):
     narrative_structure: NarrativeStructure = NarrativeStructure.CURIOSITY_EXPLAINER
     storyboard: list[StoryboardScene]
     subtitle_phrases: list[str]
+    beats: list[ScriptBeat] = Field(default_factory=list)
     bilingual_lines: list[BilingualLine] = Field(default_factory=list)
     instagram_caption: str
     hashtags: list[str]

@@ -63,6 +63,11 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          REEL_ENGINE: ${{ secrets.REEL_ENGINE || 'bespoke' }}
+          TTS_PROVIDER: ${{ secrets.TTS_PROVIDER || 'edge' }}
+          TTS_HINDI_VOICE: ${{ secrets.TTS_HINDI_VOICE || 'hi-IN-MadhurNeural' }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}

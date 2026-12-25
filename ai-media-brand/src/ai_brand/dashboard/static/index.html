@@ -569,6 +569,23 @@
             <textarea id="cap-${s.topic_key}" rows="2">${escapeHtml(p.instagram_caption)}</textarea>
             <label class="stat-label">Hashtags (space separated)</label>
             <input id="tags-${s.topic_key}" value="${escapeAttr(p.hashtags.join(' '))}" />
+            ${(p.beats && p.beats.length) ? `
+              <details style="margin:8px 0 14px; background:#070c12; border:1px solid var(--border); border-radius:10px; padding:10px 12px;">
+                <summary style="cursor:pointer; font-weight:700; font-size:13px; color:var(--accent);">Dual-Script Beats (${p.beats.length} beats: Hinglish + Devanagari TTS + Visual Cue)</summary>
+                <table style="margin-top:8px; font-size:12px;">
+                  <thead><tr><th>#</th><th>On-Screen Hinglish / English</th><th>Spoken Devanagari TTS</th><th>Visual Cue</th></tr></thead>
+                  <tbody>
+                    ${p.beats.map(b => `
+                      <tr>
+                        <td><strong>${b.beat_id}</strong></td>
+                        <td><strong>${escapeHtml(b.caption_hinglish)}</strong><br/><small style="color:var(--muted)">${escapeHtml(b.caption_english || "")}</small></td>
+                        <td style="color:#a7f3d0">${escapeHtml(b.tts_devanagari)}</td>
+                        <td style="color:var(--muted)">${escapeHtml(b.visual_cue)}</td>
+                      </tr>`).join("")}
+                  </tbody>
+                </table>
+              </details>
+            ` : ""}
             <div class="row">
               <button class="btn secondary" onclick="saveScript('${s.topic_key}', this)">Save Script Edits</button>
               <button class="btn" onclick="runAction('/api/actions/produce-video/${s.topic_key}', 'Rendering MP4 & running QA (runs best via GitHub Actions)...', this)">Render / Regenerate Reel</button>
@@ -608,6 +625,7 @@
                 ${v.scheduled_for_ist ? `<span class="pill">IST: ${escapeHtml(v.scheduled_for_ist.slice(0, 16).replace('T', ' '))}</span>` : ""}
               </div>
               ${v.permalink ? `<div style="margin-top:6px"><a href="${escapeAttr(v.permalink)}" target="_blank">View Live on Instagram ↗</a></div>` : ""}
+              ${qa.contact_sheet_path ? `<div style="margin-top:6px"><a href="/api/videos/${escapeAttr(v.topic_key)}/contact-sheet" target="_blank">Preview 8-Frame QA Contact Sheet ↗</a></div>` : ""}
               ${issues.length ? `<div class="qa-issues">${issues.map(escapeHtml).join("<br/>")}</div>` : ""}
             </div>
             <div class="row">

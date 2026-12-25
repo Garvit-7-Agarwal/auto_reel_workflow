@@ -27,13 +27,13 @@ def generate_script_for_topic(
         api_key=settings.gemini_api_key,
         topic=topic,
         source_text=source_text,
-        primary_model=settings.gemini_script_model,
+        primary_model=settings.gemini_model or settings.gemini_script_model,
     )
     validation = validate_script(
         payload=payload,
         source_text=source_text,
         api_key=settings.gemini_api_key,
-        verifier_model=settings.gemini_verifier_model,
+        verifier_model=settings.gemini_model or settings.gemini_verifier_model,
         run_llm_claim_check=True,
     )
 
@@ -48,13 +48,13 @@ def generate_script_for_topic(
             api_key=settings.gemini_api_key,
             topic=topic,
             source_text=repair_context,
-            primary_model=settings.gemini_script_model,
+            primary_model=settings.gemini_model or settings.gemini_script_model,
         )
         validation = validate_script(
             payload=payload,
             source_text=source_text,
             api_key=settings.gemini_api_key,
-            verifier_model=settings.gemini_verifier_model,
+            verifier_model=settings.gemini_model or settings.gemini_verifier_model,
             run_llm_claim_check=True,
         )
 

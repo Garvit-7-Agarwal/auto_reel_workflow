@@ -5,7 +5,9 @@ from __future__ import annotations
 from google import genai
 from google.genai import types
 
-from ai_brand.models import GeneratedScriptPayload, VerifiedTopic
+from ai_brand.models import GeneratedScriptPayload, ScriptBeat, VerifiedTopic
+from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
+from ai_brand.video.dual_script_tts import ensure_pure_devanagari_beats
 
 AVAILABLE_FREE_VOICES = (
     "en-US-AndrewMultilingualNeural (energetic, warm male tech narrator)",
@@ -77,11 +79,17 @@ STRICT GROUNDING & RETENTION RULES:
    - If comparing naive vs optimal, set comparison_pair (2 short labels); if showing a verified metric/complexity (e.g. "O(log n)", "4 reads", "80%"), put it concisely in hero_metric.
 10. Keep on_screen_text ultra-minimal (1-4 punchy words per scene) leaving clean negative space. Zero HUD clutter or '//' separators.
 11. Populate source_references with the exact verified URL(s) and list every factual claim in claims_made for verification.
-12. Populate `bilingual_lines` (10-16 crisp short beats covering the full narration) where each item has:
-    - `tts_hindi`: natural spoken Hindi in Devanagari. CRITICAL: For any English word that collides with a Hindi word (e.g. "use" → write "यूज़" NOT "use", otherwise TTS reads it as "उसे"; "case" → "केस"; "base" → "बेस"; "user" → "यूज़र"; "key" → "की"; "cache" → "कैश"; "data" → "डेटा"; "or" → "या"/"और"), write it in **phonetic Devanagari** inside `tts_hindi` so `hi-IN-MadhurNeural` pronounces it correctly as Hinglish! Keep on-screen `hinglish` in clean Roman script.
-    - `hinglish`: verbatim Roman Hinglish primary caption (<=6 words per beat, matching spoken audio 1:1).
-    - `english`: complete, accurate English translation of that exact beat.
-    - `keywords`: 1-3 key English technical terms in `hinglish` to highlight in mint.
+12. Populate `beats` (10-16 crisp, punchy dual-script beats covering the ENTIRE narration in exact spoken order — this drives BOTH audio synthesis AND continuous stage animation!):
+    Each beat in `beats` MUST contain:
+    - `beat_id`: sequential integer starting at 1 (1, 2, 3, ...).
+    - `caption_hinglish`: crisp Romanized Hinglish for on-screen display (4-10 words max per beat; e.g., `"Tumhare paas 1,000 wine bottles hain, aur sirf ek mein zeher hai."`).
+    - `caption_english`: short, clean English subtitle underneath (e.g., `"You have 1,000 wine bottles, and only one is poisoned."`).
+    - `tts_devanagari`: **100% PURE Devanagari phonetic script** containing **ZERO Latin letters (A-Z, a-z)** and **ZERO raw digits (0-9 or ०-९)**! Every English word, tech term, acronym, variable, and number MUST be written phonetically in Devanagari so `hi-IN-MadhurNeural` pronounces Hinglish effortlessly and naturally:
+      * Numbers spelled out: `"1,000"` → `"एक हज़ार"`, `"24"` → `"चौबीस"`, `"10"` → `"दस"`, `"13"` → `"तेरह"`, `"0"` → `"ज़ीरो"`, `"1"` → `"वन"`.
+      * English tech terms phonetically: `"wine bottles"` → `"वाइन बॉटल्स"`, `"binary"` → `"बाइनरी"`, `"bitmask"` → `"बिटमास्क"`, `"use"` → `"यूज़"`, `"sorted array"` → `"सॉर्टेड ऐरे"`, `"O(log n)"` → `"ओ ऑफ़ लॉग एन"`, `"API"` → `"ए पी आई"`, `"cache"` → `"कैश"`, `"middle"` → `"मिडिल"`.
+    - `visual_cue`: concise, concrete description of what MUST happen visually on stage to the persistent problem objects during this exact line (e.g., `"1,000 wine bottles grid zooms in; bottle #13 glows toxic red with pulsing warning halo"` — never generic templates or bullet lists).
+    - `keywords`: 1-3 exact key words/terms present in `caption_hinglish` to highlight in glowing mint.
+13. Mirror the beats into `bilingual_lines` left empty (`[]`) — `beats` is now the authoritative dual-script source.
 """
 
 
@@ -89,43 +97,103 @@ def generate_script_with_gemini(
     api_key: str,
     topic: VerifiedTopic,
     source_text: str,
-    primary_model: str = "gemini-3.5-flash-lite",
-    fallback_model: str = "gemini-3.1-flash-lite",
+    primary_model: str = "gemini-2.5-flash",
+    fallback_model: str = "gemini-3.5-flash-lite",
 ) -> tuple[GeneratedScriptPayload, str]:
-    """Generate a structured Reel script package via google-genai."""
-    if not api_key.strip():
-        raise ValueError("GEMINI_API_KEY is empty. Add it to ai-media-brand/.env")
-
-    client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=35000),
-    )
+    """Generate a structured dual-script Reel package via google-genai with backoff."""
     prompt = build_script_prompt(topic, source_text)
+    resp, model_name = generate_content_with_backoff(
+        api_key=api_key,
+        contents=prompt,
+        primary_model=primary_model,
+        config=types.GenerateContentConfig(
+            temperature=0.45,
+            response_mime_type="application/json",
+            response_json_schema=GeneratedScriptPayload.model_json_schema(),
+        ),
+        timeout_ms=90000,
+    )
+    payload = GeneratedScriptPayload.model_validate_json(resp.text)
+    # Normalize voice_name to bare ID and ensure '#' prefix on hashtags
+    payload.voice_name = payload.voice_name.split()[0].strip() or "hi-IN-MadhurNeural"
+    payload.hashtags = [
+        tag if tag.startswith("#") else f"#{tag.lstrip('#')}"
+        for tag in payload.hashtags
+        if tag.strip()
+    ]
+    if topic.canonical_url not in payload.source_references:
+        payload.source_references.insert(0, topic.canonical_url)
 
-    last_error: Exception | None = None
-    for model_name in (primary_model, fallback_model):
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.4,
-                    response_mime_type="application/json",
-                    response_json_schema=GeneratedScriptPayload.model_json_schema(),
-                ),
-            )
-            payload = GeneratedScriptPayload.model_validate_json(response.text)
-            # Normalize voice_name to bare ID and ensure '#' prefix on hashtags
-            payload.voice_name = payload.voice_name.split()[0].strip()
-            payload.hashtags = [
-                tag if tag.startswith("#") else f"#{tag.lstrip('#')}"
-                for tag in payload.hashtags
-                if tag.strip()
-            ]
-            if topic.canonical_url not in payload.source_references:
-                payload.source_references.insert(0, topic.canonical_url)
-            return payload, model_name
-        except Exception as exc:
-            last_error = exc
+    # Validate & auto-repair pure Devanagari across all dual-script beats
+    if payload.beats:
+        payload.beats = ensure_pure_devanagari_beats(
+            payload.beats,
+            gemini_api_key=api_key,
+            gemini_model=primary_model,
+        )
+        # Ensure narration mirrors caption_hinglish if needed
+        if not payload.narration.strip():
+            payload.narration = " ".join(b.caption_hinglish for b in payload.beats)
+    return payload, model_name
 
-    raise RuntimeError(f"Gemini script generation failed: {last_error}")
+
+def generate_dual_script_for_prompt(
+    api_key: str,
+    topic_prompt: str,
+    primary_model: str = "gemini-2.5-flash",
+    target_duration_sec: float = 55.0,
+) -> tuple[GeneratedScriptPayload, str]:
+    """Generate a standalone dual-script Hinglish package for any arbitrary interview/puzzle prompt."""
+    prompt = f"""You are writing a high-retention vertical Instagram Reel script in crisp Hinglish (Hindi + English) for an IT Placement & CS Concepts platform.
+
+TOPIC / PROBLEM TO EXPLAIN:
+\"\"\"
+{topic_prompt}
+\"\"\"
+
+STRICT DUAL-SCRIPT RULES:
+1. Target duration: ~{int(target_duration_sec)} seconds (~115 to 170 words total across 10-14 tight, high-energy beats).
+2. Storytelling arc: Hook (surprising puzzle/question in first 2.5s) -> Rules/Constraints -> Key Insight -> Step-by-Step Concrete Walkthrough (with actual numbers/objects!) -> Final Answer/Complexity Reveal -> Memorable Save/Comment CTA.
+3. For EVERY beat in `beats` (`beat_id` 1..N):
+   - `caption_hinglish`: Punchy, natural Romanized Hinglish for on-screen display (5-12 words per beat).
+   - `caption_english`: Short, accurate English subtitle underneath (4-11 words).
+   - `tts_devanagari`: **100% PURE Devanagari phonetic script** with **ZERO Latin letters (A-Z, a-z)** and **ZERO raw digits (0-9 or ०-९)**!
+     Transliterate ALL English/tech terms & spell out ALL numbers in Hindi/phonetic Devanagari:
+     * `"1,000"` -> `"एक हज़ार"`, `"24"` -> `"चौबीस"`, `"10"` -> `"दस"`, `"13"` -> `"तेरह"`, `"0"` -> `"ज़ीरो"`, `"1"` -> `"वन"`, `"2"` -> `"टू"`, `"O(log n)"` -> `"ओ ऑफ़ लॉग एन"`.
+     * `"wine bottles"` -> `"वाइन बॉटल्स"`, `"poisoned"` -> `"ज़हरीली"`, `"rats"` -> `"चूहे"` or `"रैट्स"`, `"binary"` -> `"बाइनरी"`, `"bit"` -> `"बिट"`, `"sorted array"` -> `"सॉर्टेड ऐरे"`, `"mid"` -> `"मिड"`, `"low"` -> `"लो"`, `"high"` -> `"हाई"`.
+   - `visual_cue`: Exact concrete visual transformation of the persistent stage objects during THIS beat (no generic templates or bullet lists).
+   - `keywords`: 1-3 exact words/tokens from `caption_hinglish` to highlight in mint.
+4. Set `narration` equal to all `caption_hinglish` lines joined cleanly by spaces.
+5. Set `voice_name` to `"hi-IN-MadhurNeural"`, `visual_style_direction` to `"bespoke_continuous_simulation"`.
+6. Provide at least 3 concise `storyboard` entries summarizing the visual phases, plus `instagram_caption`, `hashtags`, `source_references` (e.g. `["https://en.wikipedia.org/wiki/Binary_search_algorithm"]` or relevant CS docs), and `claims_made`.
+"""
+    resp, model_name = generate_content_with_backoff(
+        api_key=api_key,
+        contents=prompt,
+        primary_model=primary_model,
+        config=types.GenerateContentConfig(
+            temperature=0.4,
+            response_mime_type="application/json",
+            response_json_schema=GeneratedScriptPayload.model_json_schema(),
+        ),
+        timeout_ms=90000,
+    )
+    payload = GeneratedScriptPayload.model_validate_json(resp.text)
+    payload.voice_name = "hi-IN-MadhurNeural"
+    payload.visual_style_direction = "bespoke_continuous_simulation"
+    payload.hashtags = [
+        tag if tag.startswith("#") else f"#{tag.lstrip('#')}"
+        for tag in payload.hashtags
+        if tag.strip()
+    ]
+    # Re-number beat IDs cleanly starting at 1 and enforce pure Devanagari
+    normalized_beats: list[ScriptBeat] = []
+    for i, b in enumerate(payload.beats, start=1):
+        normalized_beats.append(b.model_copy(update={"beat_id": i}))
+    payload.beats = ensure_pure_devanagari_beats(
+        normalized_beats,
+        gemini_api_key=api_key,
+        gemini_model=primary_model,
+    )
+    payload.narration = " ".join(b.caption_hinglish.strip() for b in payload.beats)
+    return payload, model_name

@@ -26,6 +26,8 @@ remotion-studio/public/assets/
 remotion-studio/public/audio/
 remotion-studio/public/jobs/
 .git-backups/
+test_outputs/
+references/
 *.mp4
 *.mov
 *.wav

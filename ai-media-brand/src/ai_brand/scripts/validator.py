@@ -10,6 +10,7 @@ from ai_brand.models import (
     GeneratedScriptPayload,
     ScriptValidationResult,
 )
+from ai_brand.video.dual_script_tts import validate_devanagari_tts
 
 BANNED_FILLER_PHRASES = (
     "hey guys",
@@ -110,6 +111,12 @@ def validate_script(
     for phrase in BANNED_FILLER_PHRASES:
         if phrase in lower_narration:
             issues.append(f"Disallowed generic/clickbait phrase detected: '{phrase}'.")
+
+    # Validate dual-script pure Devanagari phonetic beats whenever present
+    for beat in payload.beats:
+        tts_errs = validate_devanagari_tts(beat.tts_devanagari)
+        if tts_errs:
+            issues.append(f"Beat {beat.beat_id} tts_devanagari invalid: {'; '.join(tts_errs)}")
 
     if run_llm_claim_check and api_key.strip():
         claim_check = verify_claims_with_gemini(

@@ -18,8 +18,9 @@ class Settings(BaseSettings):
     project_root: Path = Path(__file__).resolve().parents[2]
     database_url: str = "sqlite:///data/ai_brand.db"
     gemini_api_key: str = ""
-    gemini_script_model: str = "gemini-3.5-flash-lite"
-    gemini_verifier_model: str = "gemini-3.1-flash-lite"
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_script_model: str = "gemini-2.5-flash"
+    gemini_verifier_model: str = "gemini-2.5-flash"
     github_token: str = ""
     github_repo: str = "Garvit-7-Agarwal/auto_reel_workflow"
     github_workflow_file: str = "autonomous_pipeline.yml"
@@ -30,8 +31,15 @@ class Settings(BaseSettings):
     min_quality_score: float = 52.0
     http_timeout_seconds: float = 12.0
 
+    reel_engine: str = "bespoke"
+    use_m4_3d_hook: bool = False
+
+    tts_provider: str = "edge"
     tts_engine: str = "edge-tts"
-    tts_default_voice: str = "en-US-AndrewMultilingualNeural"
+    tts_default_voice: str = "hi-IN-MadhurNeural"
+    tts_hindi_voice: str = "hi-IN-MadhurNeural"
+    tts_rate: str = "+4%"
+    sarvam_api_key: str = ""
     auto_publish_enabled: bool = False
     meta_access_token: str = ""
     meta_ig_user_id: str = ""
