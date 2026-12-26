@@ -585,7 +585,11 @@
                   </tbody>
                 </table>
               </details>
-            ` : ""}
+            ` : `
+              <div style="margin:8px 0 14px; background:#070c12; border:1px dashed var(--border); border-radius:10px; padding:9px 12px; font-size:12px; color:var(--muted);">
+                Legacy script (created before Dec 25 dual-caption upgrade) — dual-caption beats are auto-generated when rendered.
+              </div>
+            `}
             <div class="row">
               <button class="btn secondary" onclick="saveScript('${s.topic_key}', this)">Save Script Edits</button>
               <button class="btn" onclick="runAction('/api/actions/produce-video/${s.topic_key}', 'Rendering MP4 & running QA (runs best via GitHub Actions)...', this)">Render / Regenerate Reel</button>
