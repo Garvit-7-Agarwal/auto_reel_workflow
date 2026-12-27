@@ -16,6 +16,7 @@ from abc import ABC, abstractmethod
 import asyncio
 import base64
 import json
+import logging
 import os
 import re
 import subprocess
@@ -39,6 +40,8 @@ from ai_brand.video.bespoke.gemini_client import generate_content_with_backoff
 # Ensure aiohttp uses ThreadedResolver on macOS where aiodns can fail on local DNS
 aiohttp.resolver.DefaultResolver = aiohttp.resolver.ThreadedResolver
 aiohttp.connector.DefaultResolver = aiohttp.resolver.ThreadedResolver
+
+logger = logging.getLogger(__name__)
 
 _LATIN_RE = re.compile(r"[A-Za-z]")
 _DIGIT_RE = re.compile(r"[0-9\u0966-\u096f]")
@@ -294,16 +297,146 @@ class SarvamTTSProvider(TTSProvider):
         return TTSBeatResult(mp3_path=str(out_audio), duration_sec=dur, word_boundaries=[])
 
 
+def _elevenlabs_chars_to_boundaries(
+    chars: list[str],
+    starts: list[float],
+    ends: list[float],
+) -> list[dict[str, Any]]:
+    """Convert ElevenLabs character-level alignment into WordBoundary dicts."""
+    boundaries: list[dict[str, Any]] = []
+    cur: list[str] = []
+    w_start: float | None = None
+    w_end: float = 0.0
+    for ch, t0, t1 in zip(chars, starts, ends):
+        if not ch or ch.isspace():
+            if cur and w_start is not None:
+                boundaries.append(
+                    {"w": "".join(cur), "t0": round(float(w_start), 4), "t1": round(float(w_end), 4)}
+                )
+                cur = []
+                w_start = None
+        else:
+            if w_start is None:
+                w_start = t0
+            w_end = max(float(w_start) + 0.02, float(t1))
+            cur.append(ch)
+    if cur and w_start is not None:
+        boundaries.append(
+            {"w": "".join(cur), "t0": round(float(w_start), 4), "t1": round(float(w_end), 4)}
+        )
+    return boundaries
+
+
+class ElevenLabsQuotaOrAuthError(RuntimeError):
+    """Raised when ElevenLabs returns HTTP 401/402/403/429 or key is missing (signals immediate fallback)."""
+
+
+class ElevenLabsTTSProvider(TTSProvider):
+    """ElevenLabs API provider (`eleven_v4` default) with exact `/with-timestamps` word sync."""
+
+    name = "elevenlabs"
+
+    def __init__(
+        self,
+        api_key: str,
+        voice_id: str = "TX3LPaxmHKxFdv7VOQHJ",
+        model_id: str = "eleven_v4",
+        language_code: str = "",
+        fallback_to_edge: bool = True,
+    ) -> None:
+        self.api_key = (api_key or "").strip()
+        self.voice_id = (voice_id or "TX3LPaxmHKxFdv7VOQHJ").strip()
+        self.model_id = (model_id or "eleven_v4").strip()
+        self.language_code = (language_code or "").strip()
+        self.fallback_to_edge = fallback_to_edge
+
+    def _resolve_lang(self, fallback_lang: str = "en-IN") -> str:
+        if self.language_code:
+            return self.language_code
+        return "hi" if fallback_lang.lower().startswith("hi") else "en"
+
+    def synthesize_beat(
+        self,
+        text_devanagari: str,
+        voice: str,
+        out_audio: Path,
+        rate: str = "+2%",
+        language_code: str | None = None,
+    ) -> TTSBeatResult:
+        if not self.api_key:
+            raise ElevenLabsQuotaOrAuthError("ELEVENLABS_API_KEY is not configured.")
+        vid = (voice or self.voice_id).strip()
+        if not vid or vid.endswith("Neural"):
+            vid = self.voice_id
+        lang = (language_code or self.language_code or "en").strip()
+
+        payload: dict[str, Any] = {
+            "text": text_devanagari,
+            "model_id": self.model_id,
+            "voice_settings": {
+                "stability": 0.46,
+                "similarity_boost": 0.78,
+                "style": 0.34,
+                "use_speaker_boost": True,
+            },
+        }
+        if self.model_id in ("eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_v3_conversational"):
+            payload["language_code"] = lang
+
+        resp = httpx.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{vid}/with-timestamps",
+            headers={"xi-api-key": self.api_key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=60.0,
+        )
+        if resp.status_code in (401, 402, 403, 429):
+            raise ElevenLabsQuotaOrAuthError(
+                f"ElevenLabs HTTP {resp.status_code}: {resp.text[:240]}"
+            )
+        if resp.status_code != 200:
+            raise RuntimeError(f"ElevenLabs HTTP {resp.status_code}: {resp.text[:240]}")
+
+        data = resp.json()
+        audio_b64 = data.get("audio_base64") or ""
+        if not audio_b64:
+            raise RuntimeError("ElevenLabs returned empty audio_base64 payload.")
+        out_audio.parent.mkdir(parents=True, exist_ok=True)
+        out_audio.write_bytes(base64.b64decode(audio_b64))
+
+        align = data.get("alignment") or data.get("normalized_alignment") or {}
+        boundaries = _elevenlabs_chars_to_boundaries(
+            align.get("characters") or [],
+            align.get("character_start_times_seconds") or [],
+            align.get("character_end_times_seconds") or [],
+        )
+        dur = probe_media_duration(out_audio)
+        return TTSBeatResult(mp3_path=str(out_audio), duration_sec=dur, word_boundaries=boundaries)
+
+
 def get_tts_provider(settings: Settings) -> TTSProvider:
     """Instantiate configured pluggable TTS provider (default: free edge-tts)."""
     prov = (settings.tts_provider or os.environ.get("TTS_PROVIDER", "edge")).strip().lower()
     if prov in ("edge", "edge-tts", "edge_tts"):
         return EdgeTTSProvider()
+    if prov in ("elevenlabs", "eleven", "eleven_labs"):
+        api_key = (settings.elevenlabs_api_key or os.environ.get("ELEVENLABS_API_KEY", "")).strip()
+        if not api_key and settings.elevenlabs_fallback_to_edge:
+            logger.warning("ELEVENLABS_API_KEY is not set; falling back to free edge-tts.")
+            return EdgeTTSProvider()
+        return ElevenLabsTTSProvider(
+            api_key=api_key,
+            voice_id=settings.elevenlabs_voice_id or os.environ.get("ELEVENLABS_VOICE_ID", "TX3LPaxmHKxFdv7VOQHJ"),
+            model_id=settings.elevenlabs_model_id or os.environ.get("ELEVENLABS_MODEL_ID", "eleven_v4"),
+            language_code=settings.elevenlabs_language_code or os.environ.get("ELEVENLABS_LANGUAGE_CODE", ""),
+            fallback_to_edge=settings.elevenlabs_fallback_to_edge,
+        )
     if prov in ("gemini", "gemini_tts"):
         return GeminiTTSProvider(api_key=settings.gemini_api_key)
     if prov == "sarvam":
         return SarvamTTSProvider(api_key=settings.sarvam_api_key)
-    raise ValueError(f"Unsupported TTS_PROVIDER '{prov}'. Expected edge, gemini_tts, or sarvam.")
+    raise ValueError(
+        f"Unsupported TTS_PROVIDER '{prov}'. Expected edge, elevenlabs, gemini_tts, or sarvam."
+    )
 
 
 def _map_words_onto_span(
@@ -499,6 +632,24 @@ def synthesize_dual_script_audio(
         rate = settings.tts_rate or "+4%"
 
     provider = get_tts_provider(settings)
+    fallback_edge = EdgeTTSProvider()
+    edge_voice = (
+        settings.tts_en_in_voice or settings.tts_default_voice or "en-IN-PrabhatNeural"
+        if is_english
+        else settings.tts_hindi_voice or "hi-IN-MadhurNeural"
+    )
+    elevenlabs_lang = (
+        settings.elevenlabs_language_code
+        or os.environ.get("ELEVENLABS_LANGUAGE_CODE", "")
+        or ("en" if is_english else "hi")
+    )
+    active_provider_name = provider.name
+    active_voice_label = (
+        f"elevenlabs:{provider.voice_id} ({provider.model_id})"
+        if isinstance(provider, ElevenLabsTTSProvider)
+        else voice
+    )
+    elevenlabs_exhausted = False
 
     # 2. Prepare exact silence WAVs
     lead_wav = voice_dir / "lead.wav"
@@ -507,15 +658,45 @@ def synthesize_dual_script_audio(
     for p, dur in ((lead_wav, lead_in_sec), (gap_wav, inter_beat_gap_sec), (tail_wav, tail_pad_sec)):
         sf.write(str(p), np.zeros(int(48000 * dur), dtype=np.float32), 48000, subtype="PCM_16")
 
-    # 3. Synthesize each beat from Indian English (`caption_english`) or Devanagari (`tts_devanagari`)
+    # 3. Synthesize each beat (with automatic zero-downtime fallback to edge-tts on quota/API errors)
     concat_parts: list[Path] = [lead_wav]
     beat_timings: list[tuple[float, float, list[dict[str, Any]]]] = []
     cursor = lead_in_sec
 
     for beat in clean_beats:
-        spoken_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
         raw_mp3 = voice_dir / f"beat_{beat.beat_id:02d}.mp3"
-        tts_res = provider.synthesize_beat(spoken_text, voice=voice, out_audio=raw_mp3, rate=rate)
+        if isinstance(provider, ElevenLabsTTSProvider) and not elevenlabs_exhausted:
+            # ElevenLabs v4 pronounces Romanized Hinglish + native English cleanly!
+            el_text = (beat.caption_english if is_english else beat.caption_hinglish).strip()
+            try:
+                tts_res = provider.synthesize_beat(
+                    el_text,
+                    voice=provider.voice_id,
+                    out_audio=raw_mp3,
+                    rate=rate,
+                    language_code=elevenlabs_lang,
+                )
+            except ElevenLabsQuotaOrAuthError as exc:
+                if not settings.elevenlabs_fallback_to_edge:
+                    raise
+                logger.warning("ElevenLabs unavailable/quota hit (%s). Switching remaining beats to edge-tts.", exc)
+                elevenlabs_exhausted = True
+                active_provider_name = "edge_fallback"
+                active_voice_label = f"{edge_voice} (elevenlabs fallback)"
+                fallback_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
+                tts_res = fallback_edge.synthesize_beat(fallback_text, voice=edge_voice, out_audio=raw_mp3, rate=rate)
+            except Exception as exc:
+                if not settings.elevenlabs_fallback_to_edge:
+                    raise
+                logger.warning("ElevenLabs failed on beat %s (%s); falling back to edge-tts for this beat.", beat.beat_id, exc)
+                fallback_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
+                tts_res = fallback_edge.synthesize_beat(fallback_text, voice=edge_voice, out_audio=raw_mp3, rate=rate)
+        elif isinstance(provider, ElevenLabsTTSProvider) and elevenlabs_exhausted:
+            fallback_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
+            tts_res = fallback_edge.synthesize_beat(fallback_text, voice=edge_voice, out_audio=raw_mp3, rate=rate)
+        else:
+            spoken_text = beat.caption_english.strip() if is_english else beat.tts_devanagari.strip()
+            tts_res = provider.synthesize_beat(spoken_text, voice=voice, out_audio=raw_mp3, rate=rate)
 
         trimmed_wav = voice_dir / f"beat_{beat.beat_id:02d}.wav"
         subprocess.run(
@@ -562,7 +743,17 @@ def synthesize_dual_script_audio(
     beats_json = work_dir / "beats.json"
     words_json = work_dir / "words.json"
     beats_json.write_text(
-        json.dumps({"duration_sec": total_dur, "voice": voice, "language": tts_lang, "provider": provider.name, "beats": aligned_beats}, ensure_ascii=False, indent=2),
+        json.dumps(
+            {
+                "duration_sec": total_dur,
+                "voice": active_voice_label,
+                "language": tts_lang,
+                "provider": active_provider_name,
+                "beats": aligned_beats,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
         encoding="utf-8",
     )
     words_json.write_text(

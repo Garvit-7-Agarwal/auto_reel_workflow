@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     tts_en_in_voice: str = "en-IN-PrabhatNeural"
     tts_hindi_voice: str = "hi-IN-MadhurNeural"
     tts_rate: str = "+2%"
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = "TX3LPaxmHKxFdv7VOQHJ"  # Liam (free premade API voice)
+    elevenlabs_model_id: str = "eleven_v4"
+    elevenlabs_language_code: str = ""  # Empty = auto ("hi" for hi-*, "en" for en-*)
+    elevenlabs_fallback_to_edge: bool = True
     sarvam_api_key: str = ""
     auto_publish_enabled: bool = False
     meta_access_token: str = ""

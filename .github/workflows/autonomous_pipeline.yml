@@ -64,7 +64,10 @@ jobs:
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-2.5-flash' }}
           DAILY_VIDEO_TARGET: "3"
           REEL_ENGINE: ${{ secrets.REEL_ENGINE || 'bespoke' }}
-          TTS_PROVIDER: ${{ secrets.TTS_PROVIDER || 'edge' }}
+          TTS_PROVIDER: ${{ secrets.TTS_PROVIDER || 'elevenlabs' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID || 'TX3LPaxmHKxFdv7VOQHJ' }}
+          ELEVENLABS_MODEL_ID: ${{ secrets.ELEVENLABS_MODEL_ID || 'eleven_v4' }}
           TTS_LANGUAGE: ${{ secrets.TTS_LANGUAGE || 'en-IN' }}
           TTS_EN_IN_VOICE: ${{ secrets.TTS_EN_IN_VOICE || 'en-IN-PrabhatNeural' }}
           TTS_DEFAULT_VOICE: ${{ secrets.TTS_EN_IN_VOICE || 'en-IN-PrabhatNeural' }}

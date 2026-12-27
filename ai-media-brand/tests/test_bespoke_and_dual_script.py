@@ -11,6 +11,9 @@ from ai_brand.dashboard.app import create_app
 from ai_brand.models import GeneratedScriptPayload, ScriptBeat
 from ai_brand.video.bespoke.scene_gen import load_reel_kit_js
 from ai_brand.video.dual_script_tts import (
+    ElevenLabsQuotaOrAuthError,
+    ElevenLabsTTSProvider,
+    _elevenlabs_chars_to_boundaries,
     align_dual_script_timings,
     get_tts_provider,
     validate_devanagari_tts,
@@ -74,10 +77,42 @@ def test_align_dual_script_timings_zero_drift() -> None:
 def test_pluggable_tts_provider_selection() -> None:
     s_edge = Settings(tts_provider="edge")
     assert get_tts_provider(s_edge).name == "edge"
+    s_el = Settings(tts_provider="elevenlabs", elevenlabs_api_key="sk_dummy")
+    el_prov = get_tts_provider(s_el)
+    assert isinstance(el_prov, ElevenLabsTTSProvider)
+    assert el_prov.voice_id == "TX3LPaxmHKxFdv7VOQHJ"
+    assert el_prov.model_id == "eleven_v4"
+    # Missing key with fallback enabled transparently drops back to free edge-tts
+    s_el_nokey = Settings(tts_provider="elevenlabs", elevenlabs_api_key="", elevenlabs_fallback_to_edge=True)
+    assert get_tts_provider(s_el_nokey).name == "edge"
     s_gem = Settings(tts_provider="gemini_tts", gemini_api_key="dummy")
     assert get_tts_provider(s_gem).name == "gemini_tts"
     s_sarv = Settings(tts_provider="sarvam", sarvam_api_key="dummy")
     assert get_tts_provider(s_sarv).name == "sarvam"
+
+
+def test_elevenlabs_chars_to_boundaries_and_quota_error(monkeypatch, tmp_path: Path) -> None:
+    chars = list("Hello hi")
+    starts = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+    ends = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.85]
+    bounds = _elevenlabs_chars_to_boundaries(chars, starts, ends)
+    assert bounds == [
+        {"w": "Hello", "t0": 0.0, "t1": 0.5},
+        {"w": "hi", "t0": 0.6, "t1": 0.85},
+    ]
+
+    class _FakeResp:
+        status_code = 402
+        text = '{"detail":{"code":"quota_exceeded"}}'
+
+    import httpx
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: _FakeResp())
+    prov = ElevenLabsTTSProvider(api_key="sk_dummy")
+    try:
+        prov.synthesize_beat("Hello", "TX3LPaxmHKxFdv7VOQHJ", tmp_path / "b1.mp3")
+        assert False, "Expected ElevenLabsQuotaOrAuthError on HTTP 402"
+    except ElevenLabsQuotaOrAuthError:
+        pass
 
 
 def test_reel_kit_js_contains_required_sdk_exports() -> None:
