@@ -1,11 +1,9 @@
 name: 24/7 Autonomous AI Media Brand Cycle
 
 on:
-  schedule:
-    # Runs 3 times daily aligned right after IST publishing slots (17:05, 18:05, 20:05 IST)
-    - cron: "35 11 * * *"
-    - cron: "35 12 * * *"
-    - cron: "35 14 * * *"
+  # Automatic cloud video generation is intentionally disabled per owner request
+  # (all Reels are now handcrafted locally with bespoke seamless-loop animations
+  # and scheduled into Supabase; publish_due.yml still auto-publishes on schedule).
   workflow_dispatch:
     inputs:
       live_publish:
